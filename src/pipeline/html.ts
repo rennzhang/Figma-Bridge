@@ -76,6 +76,67 @@ function extractCssValue(css: string, property: string): string | undefined {
   return match ? match[1].trim() : undefined;
 }
 
+async function transformSpanInlineStyles(html: string, usedClasses?: Set<string>): Promise<string> {
+  if (!html || html.indexOf('<span') === -1 || html.indexOf('style=') === -1) return html;
+
+  let result = '';
+  let cursor = 0;
+  const tagRe = /<span\b[^>]*>/gi;
+  let m: RegExpExecArray | null;
+
+  while ((m = tagRe.exec(html))) {
+    const tagStart = m.index;
+    const tagEnd = html.indexOf('>', tagStart);
+    if (tagEnd === -1) break;
+
+    const originalTag = html.slice(tagStart, tagEnd + 1);
+    const attrsSource = originalTag.slice('<span'.length, -1);
+    const styleMatch = attrsSource.match(/\sstyle="([^"]*)"/i);
+    if (!styleMatch) continue;
+
+    // flush text before this <span>
+    result += html.slice(cursor, tagStart);
+    cursor = tagEnd + 1;
+
+    const originalStyle = styleMatch[1] || '';
+    const util = await cssToTailwindClasses(originalStyle, 'aggressive');
+    const spanClasses = util.classNames || [];
+    const remainingCss = (util.remainingCss || '').trim();
+
+    let newAttrs = attrsSource.replace(styleMatch[0], '');
+    const classMatch = newAttrs.match(/\sclass="([^"]*)"/i);
+    if (spanClasses.length) {
+      if (classMatch) {
+        const existing = classMatch[1] || '';
+        const set = new Set<string>(existing.split(/\s+/).filter(Boolean));
+        for (const c of spanClasses) set.add(c);
+        const combined = Array.from(set).join(' ');
+        newAttrs = newAttrs.replace(classMatch[0], ` class="${combined}"`);
+      } else {
+        newAttrs += ` class="${spanClasses.join(' ')}"`;
+      }
+      if (usedClasses) {
+        spanClasses.forEach((c) => usedClasses.add(c));
+      }
+    }
+
+    const cssClean = remainingCss.replace(/;\s*$/,'' );
+    if (cssClean) {
+      newAttrs += ` style="${cssClean}"`;
+    }
+
+    const newTag = `<span${newAttrs}>`;
+    result += newTag;
+
+    tagRe.lastIndex = cursor;
+  }
+
+  if (cursor === 0) return html;
+  result += html.slice(cursor);
+  return result;
+}
+
+
 function escAttr(val: string): string {
   return val
     .replace(/&/g, '&amp;')
@@ -138,7 +199,6 @@ function layoutToCss(layout: RenderNodeIR['layout']): {
     partsSize.push(`flex-grow:${layout.flexGrow};`);
     if (typeof layout.flexShrink === 'number' && layout.flexShrink === 0) partsSize.push('flex-shrink:0;');
     partsSize.push(`flex-basis:${typeof layout.flexBasis === 'number' ? fmtPx(layout.flexBasis) : (layout.flexBasis || '0')};`);
-    partsSize.push('min-width:0;min-height:0;');
   } else if (typeof layout.flexShrink === 'number' && layout.flexShrink === 0) {
     partsSize.push('flex-shrink:0;');
   }
@@ -297,7 +357,25 @@ function renderWrapperBox(cfg: RenderBoxConfig): string {
   const cssSeg = layoutToCss(layout);
   const { outerCss, innerCss } = splitBoxCssForWrapper(boxCss);
 
-  const posPart = cssSeg.positioningCss;
+  let posPart = cssSeg.positioningCss;
+
+  // Drop positioning CSS when equivalent Tailwind classes exist
+  if (opts?.mode === 'content' && className && posPart) {
+    const tokens = new Set((className || '').split(/\s+/).filter(Boolean));
+    function dropPos(prop: string) {
+      posPart = posPart.replace(new RegExp(`(^|;)\\s*${prop}\\s*:[^;]+;?`, 'gi'), '$1');
+    }
+    // position: drop when absolute/relative/fixed/sticky class exists
+    if (tokens.has('absolute') || tokens.has('relative') || tokens.has('fixed') || tokens.has('sticky')) {
+      dropPos('position');
+    }
+    // left/top/right/bottom: drop when corresponding class exists
+    if ([...tokens].some(c => /^left-\[.+\]$/.test(c) || c === 'left-0' || c === 'left-auto')) dropPos('left');
+    if ([...tokens].some(c => /^top-\[.+\]$/.test(c) || c === 'top-0' || c === 'top-auto')) dropPos('top');
+    if ([...tokens].some(c => /^right-\[.+\]$/.test(c) || c === 'right-0' || c === 'right-auto')) dropPos('right');
+    if ([...tokens].some(c => /^bottom-\[.+\]$/.test(c) || c === 'bottom-0' || c === 'bottom-auto')) dropPos('bottom');
+  }
+
   const baseStart = `${posPart}${opts?.outerOverflowVisible ? 'overflow:visible;' : ''}`;
   let outer = `${baseStart}${cssSeg.sizingCss}${outerCss}`;
 
@@ -371,7 +449,24 @@ function renderSingleBox(cfg: RenderBoxConfig): string {
   const cleaned = cleanBoxCssForSingleBox(boxCss);
   const isIdentity = t.a === 1 && t.b === 0 && t.c === 0 && t.d === 1;
   const transformPart = isIdentity ? '' : cssSeg.transformCss;
-  const posPart = opts?.omitPosition ? '' : cssSeg.positioningCss;
+  let posPart = opts?.omitPosition ? '' : cssSeg.positioningCss;
+
+  // Drop positioning CSS when equivalent Tailwind classes exist
+  if (opts?.mode === 'content' && className && posPart) {
+    const tokens = new Set((className || '').split(/\s+/).filter(Boolean));
+    function dropPos(prop: string) {
+      posPart = posPart.replace(new RegExp(`(^|;)\\s*${prop}\\s*:[^;]+;?`, 'gi'), '$1');
+    }
+    // position: drop when absolute/relative/fixed/sticky class exists
+    if (tokens.has('absolute') || tokens.has('relative') || tokens.has('fixed') || tokens.has('sticky')) {
+      dropPos('position');
+    }
+    // left/top/right/bottom: drop when corresponding class exists
+    if ([...tokens].some(c => /^left-\[.+\]$/.test(c) || c === 'left-0' || c === 'left-auto')) dropPos('left');
+    if ([...tokens].some(c => /^top-\[.+\]$/.test(c) || c === 'top-0' || c === 'top-auto')) dropPos('top');
+    if ([...tokens].some(c => /^right-\[.+\]$/.test(c) || c === 'right-0' || c === 'right-auto')) dropPos('right');
+    if ([...tokens].some(c => /^bottom-\[.+\]$/.test(c) || c === 'bottom-0' || c === 'bottom-auto')) dropPos('bottom');
+  }
   const baseStart = `${posPart}${transformPart}`;
 
   let sizeCss = cssSeg.sizingCss;
@@ -380,8 +475,8 @@ function renderSingleBox(cfg: RenderBoxConfig): string {
     function drop(prop: string) {
       sizeCss = sizeCss.replace(new RegExp(`(^|;)\\s*${prop}\\s*:[^;]+;?`, 'gi'), '$1');
     }
-    if ([...tokens].some(c => /^w-\[.+\]$/.test(c))) drop('width');
-    if ([...tokens].some(c => /^h-\[.+\]$/.test(c))) drop('height');
+    if ([...tokens].some(c => /^w-\[.+\]$/.test(c) || c === 'w-full')) drop('width');
+    if ([...tokens].some(c => /^h-\[.+\]$/.test(c) || c === 'h-full')) drop('height');
     if (tokens.has('shrink-0')) drop('flex-shrink');
     if (tokens.has('self-stretch') || tokens.has('self-start') || tokens.has('self-end') || tokens.has('self-center') || tokens.has('self-baseline')) drop('align-self');
     if (tokens.has('grow')) drop('flex-grow');
@@ -421,15 +516,17 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
   boxCss = optimizeBoxCss(boxCss, cssCtx);
   const hasWrapper = !!(layout as any).wrapper;
   const utilClasses: string[] = [];
-  if (ctx.mode === 'content' && !hasWrapper) {
+  if (ctx.mode === 'content') {
     const util = await layoutToTailwindClasses(layout, boxCss || '');
     if (util.classNames.length) utilClasses.push(...util.classNames);
-    if (typeof layout.width === 'number' && shouldUseWidthClass(layout.width)) {
+    const hasWidthClass = util.classNames.some((c) => /^w-\[.+\]$/.test(c));
+    const hasHeightClass = util.classNames.some((c) => /^h-\[.+\]$/.test(c));
+    if (!hasWidthClass && typeof layout.width === 'number' && shouldUseWidthClass(layout.width)) {
       const cw = `w-[${Math.round(layout.width*100)/100}px]`;
       utilClasses.push(cw);
       if (ctx.usedClasses) ctx.usedClasses.add(cw);
     }
-    if (typeof layout.height === 'number' && shouldUseHeightClass(layout.height)) {
+    if (!hasHeightClass && typeof layout.height === 'number' && shouldUseHeightClass(layout.height)) {
       const ch = `h-[${Math.round(layout.height*100)/100}px]`;
       utilClasses.push(ch);
       if (ctx.usedClasses) ctx.usedClasses.add(ch);
@@ -498,7 +595,7 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
 
 async function renderTextNode(ctx: RenderContext): Promise<string> {
   if (!ctx.irNode) throw new Error('renderTextNode: irNode missing');
-  const textHtml = ctx.mode === 'debug' ? '' : (ctx.irNode.content.type === 'text' ? ctx.irNode.content.html : '');
+  let textHtml = ctx.mode === 'debug' ? '' : (ctx.irNode.content.type === 'text' ? ctx.irNode.content.html : '');
   let boxCss = ctx.mode === 'debug' ? extractLayoutCssForDebug(ctx.irNode.style.boxCss) : ctx.irNode.style.boxCss;
   const cssCtx = {
     position: ctx.irNode.layout.position,
@@ -512,13 +609,15 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
   if (ctx.mode === 'content') {
     const util = await layoutToTailwindClasses(ctx.irNode.layout, boxCss || '');
     if (util.classNames.length) utilClassesT.push(...util.classNames);
+    const hasWidthClass = util.classNames.some((c) => /^w-\[.+\]$/.test(c));
+    const hasHeightClass = util.classNames.some((c) => /^h-\[.+\]$/.test(c));
     const w = ctx.irNode.layout.width; const h = ctx.irNode.layout.height;
-    if (typeof w === 'number' && shouldUseWidthClass(w)) {
+    if (!hasWidthClass && typeof w === 'number' && shouldUseWidthClass(w)) {
       const cw = `w-[${Math.round(w*100)/100}px]`;
       utilClassesT.push(cw);
       if (ctx.usedClasses) ctx.usedClasses.add(cw);
     }
-    if (typeof h === 'number' && shouldUseHeightClass(h)) {
+    if (!hasHeightClass && typeof h === 'number' && shouldUseHeightClass(h)) {
       const ch = `h-[${Math.round(h*100)/100}px]`;
       utilClassesT.push(ch);
       if (ctx.usedClasses) ctx.usedClasses.add(ch);
@@ -543,6 +642,11 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
     if (res.className) classNames.push(res.className);
     boxCss = res.newCss;
   }
+
+  if (ctx.mode === 'content' && textHtml) {
+    textHtml = await transformSpanInlineStyles(textHtml, ctx.usedClasses);
+  }
+
   const className = classNames.join(' ');
   const hasWrapper = !!(ctx.irNode.layout as any).wrapper;
   const debugOverrideSize = false;
@@ -578,9 +682,9 @@ async function renderSvgNode(ctx: RenderContext): Promise<string> {
   const placeholder = (ctx.mode === 'debug' && svgFile && !wantsShape)
     ? `<div class="debug-svg-shape" data-svg-file="${svgFile}" style="position:absolute;left:0;top:0;right:0;bottom:0;width:100%;height:100%;pointer-events:auto;"></div>`
     : '';
-  
+
   let finalContentHtml = (ctx.mode === 'content')
-    ? (svgFile ? `<img src="svgs/${svgFile}" alt="" style="display:block;width:100%;height:100%;" />` : '')
+    ? (svgFile ? `<img class="svg-content" src="svgs/${svgFile}" alt="" />` : '')
     : (wantsShape ? sanitizeSvgForOutline(svgContent) : placeholder);
 
   let itemCss = '';
@@ -602,8 +706,8 @@ async function renderSvgNode(ctx: RenderContext): Promise<string> {
       itemCss += 'overflow:hidden;';
     }
   }
-  if (ctx.mode === 'content' && itemCss) {
-    const util = await cssToTailwindClasses(itemCss);
+  if (ctx.mode === 'content') {
+    const util = await layoutToTailwindClasses(ctx.irNode.layout, itemCss || '');
     if (util.classNames.length) {
       className += ' ' + util.classNames.join(' ');
     }
@@ -640,7 +744,7 @@ async function renderShapeNode(ctx: RenderContext): Promise<string> {
   boxCss = optimizeBoxCss(boxCss, cssCtx);
   const utilClassesS: string[] = [];
   if (ctx.mode === 'content') {
-    const util = await cssToTailwindClasses(boxCss);
+    const util = await layoutToTailwindClasses(ctx.irNode.layout, boxCss || '');
     if (util.classNames.length) utilClassesS.push(...util.classNames);
     boxCss = util.remainingCss;
     if (ctx.usedClasses && util.classNames.length) {
