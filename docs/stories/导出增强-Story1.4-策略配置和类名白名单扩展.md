@@ -79,5 +79,14 @@ function isAllowedClass(tw: string): boolean {
 
 ## PRD 追溯
 
+## 后续扩展（2025-11-26）
+
+- 为 `flexGrow > 0` 的 flex item 自动添加 `min-w-0` / `min-h-0` 类，替代原先在 `layoutToCss()` 中硬编码的 `min-width:0;min-height:0;`，确保最小尺寸逻辑通过 Tailwind utility 保持一致。
+- 在 `renderTextNode()` 中增加 `<span>` 行内样式处理：对 `font-size` / `font-weight` / `line-height` / `color` 等排版属性复用 `cssToTailwindClasses()`（aggressive 策略），将样式转换为类名并同步写入 `usedClasses`，由 `buildUtilityCssSelective()` 生成对应 CSS。
+
+- 新增：`border` 简写（仅限 `border:<px> solid <color>`）在所有策略下统一支持，拆解为 `border-[<px>]` + `border-[<color>]` + `border-solid`，并在检测到这三类同时存在时移除行内 `border` 样式。
+- 新增：在所有策略下统一处理常见排版/滚动属性：`text-align` → `text-*`；`white-space` → `whitespace-*`；`overflow-x/y` → `overflow-x/y-*`；`font-style` → `italic` / `not-italic`；`text-decoration` → `underline` / `line-through` / `no-underline`，并在存在对应类名时移除同名 inline 样式。
+- 新增：在所有策略下统一处理 `border-radius` 系列：支持 `border-radius` 的 1/2/3/4 值（非椭圆、无 `/`），以及 `border-*-radius` 的单值形态，全部映射为 `rounded-[...]` 与 `rounded-tl/tr/br/bl-[...]` 类，并由 `utility-css` 生成对应 `border-radius` 与 per-corner 圆角 CSS，在存在对应类名时移除行内圆角样式。
+
 - PRD 章节：5.2.4 策略配置
 - 验收标准：AC1 类名覆盖扩展

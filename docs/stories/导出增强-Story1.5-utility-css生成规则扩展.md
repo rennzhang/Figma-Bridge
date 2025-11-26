@@ -98,6 +98,9 @@ export function buildUtilityCssSelective(classes: Iterable<string>, scope?: stri
     if (mBorderWidth) {
       push(`${pre}.${escClassForSelector(c)}{border-width:${mBorderWidth[1]}px;}`);
       continue;
+
+- 额外支持 `leading-[125%]` 这类基于百分比的行高类，生成 `line-height:125%;`，用于覆盖 Figma 导出中常见的 `line-height:125%` 样式。
+
     }
 
     // 阴影（下划线还原为空格）
@@ -105,6 +108,8 @@ export function buildUtilityCssSelective(classes: Iterable<string>, scope?: stri
     if (mShadow) {
       const shadowValue = mShadow[1].replace(/_/g, ' ');
       push(`${pre}.${escClassForSelector(c)}{box-shadow:${shadowValue};}`);
+- `border-solid`：生成 `border-style:solid;`，与 `border-[Npx]` / `border-[color]` 组合，用于承接 `border:<px> solid <color>` 简写拆解。
+
       continue;
     }
   }
