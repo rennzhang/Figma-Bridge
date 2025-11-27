@@ -1,6 +1,5 @@
-import { TailwindConverter } from 'css-to-tailwindcss';
 import type { LayoutInfo } from '../pipeline/types';
-
+import { TailwindConverter } from 'css-to-tailwindcss';
 /**
  * Tailwind 类名映射模块
  *
@@ -62,10 +61,10 @@ function stringifyCss(entries: Entry[]): string {
   return entries.map(([k, v]) => `${k}:${v};`).join('');
 }
 
-// TailwindConverter is async; keep a single instance and a small result cache
-let _converter: TailwindConverter | null = null;
+// Simple in-memory cache for css → utility results
 const _cache = new Map<string, UtilityMapResult>();
 
+let _converter: TailwindConverter | null = null;
 function getConverter(): TailwindConverter {
   if (_converter) return _converter;
   _converter = new TailwindConverter({
@@ -198,10 +197,10 @@ export async function cssToTailwindClasses(css: string, strategy: ClassStrategy 
 
   // Rebuild remaining CSS: drop properties that are represented by kept classes
   const kept: Entry[] = [];
-  const classes = new Set(filtered);
+  const classes = new Set<string>();
   const entries = parseCssEntries(css);
 
-  // 生成任意像素的 gap/padding/margin 的 bracket 类（如 gap-[9px], p-[17px], -mt-[4px]）
+  // Helpers for spacing scale mapping (Tailwind spacing scale: 1 = 0.25rem = 4px)
   function parsePx(v: string): number | null {
     const m = v.trim().match(/^(-)?(\d+(?:\.\d+)?)px$/i);
     if (!m) return null;

@@ -32,6 +32,7 @@ export function normalizeNode(node: any): void {
   upperAssign(node, 'counterAxisSizingMode');
   upperAssign(node, 'primaryAxisAlignItems');
   upperAssign(node, 'counterAxisAlignItems');
+  upperAssign(node, 'maskType');
 
   // constraints enums (if present)
   if (node.constraints && typeof node.constraints === 'object') {
@@ -48,6 +49,11 @@ export function normalizeNode(node: any): void {
         upperAssign(f, 'scaleMode');
       }
     }
+  }
+
+  // Set effectTarget based on node type (SVG nodes need 'content' for drop-shadow)
+  if (node.style && typeof node.style === 'object') {
+    node.style.effectTarget = (node.svgContent || node.svgId) ? 'content' : 'self';
   }
 
   // subtree fully removed — no subtree promotion

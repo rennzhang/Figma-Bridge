@@ -55,6 +55,8 @@ export interface FigmaStyle {
   strokes?: FigmaPaint[];
   strokeWeights?: { t: number; r: number; b: number; l: number };
   strokeAlign?: string;
+  // Optional dash pattern for strokes (from Figma's dashPattern)
+  dashPattern?: number[];
   effects?: FigmaEffect[];
   opacity?: number;
   blendMode?: string;
@@ -91,8 +93,9 @@ export interface FigmaNode {
   name?: string;
   type?: string; // TEXT, FRAME, RECTANGLE, VECTOR, etc.
   visible?: boolean;
-  width?: number;
-  height?: number;
+  // Upstream Figma uses numeric widths/heights; DSL/bridge may inject CSS units (e.g. '100%', '100vw').
+  width?: number | string;
+  height?: number | string;
   absoluteTransform?: number[][]; // [[a,c,e],[b,d,f]]
   renderBounds?: FigmaRect; // upstream-provided content bounds (with stroke/effects)
   absoluteRenderBounds?: FigmaRect | null;
@@ -115,6 +118,7 @@ export interface FigmaNode {
   // Flex item semantics
   layoutPositioning?: 'AUTO' | 'ABSOLUTE' | string;
   layoutGrow?: number;
+  layoutShrink?: number;
   layoutAlign?: string; // INHERIT/MIN/CENTER/MAX/STRETCH
 
   // Styling
@@ -128,9 +132,12 @@ export interface FigmaNode {
   svgId?: string;
   svgContent?: string;
   isMask?: boolean;
+  maskType?: 'ALPHA' | 'LUMINANCE' | string;
 }
 
 export interface CompositionInput {
+  kind?: 'composition' | string;
+  bounds?: FigmaRect;
   absOrigin: { x: number; y: number };
   children: FigmaNode[];
 }

@@ -2,29 +2,26 @@ import type { RenderNodeIR, DocumentConfig, Viewport, Bounds, Rect, RenderBoxCon
 import { CssCollector } from '../utils/cssCollector';
 import { buildSharedClasses, generateClassCss } from '../utils/classExtractor';
 import { optimizeBoxCss } from '../utils/css-optimizer';
-import { formatHtml } from '../utils/format';
 import { layoutToTailwindClasses, cssToTailwindClasses } from '../utils/tailwind-mapper';
 import { buildUtilityCssSelective } from '../utils/utility-css';
-import { buildHtmlHead, buildHtmlBody, buildFontLinks } from '../utils/html-builder';
+import { buildHtmlHead, buildHtmlBody, buildBaseStyles } from '../utils/html-builder';
 import { splitClassTokens } from '../utils/css-parser';
 import { migrateShadowsToOuter } from '../utils/shadow-migrator';
 import { getSemanticClassName } from '../utils/class-naming';
 
-// Track global size frequencies for this render session to avoid generating
-// one-off width/height utility classes. If a numeric width/height appears
-// only once, we prefer keeping it inline in style instead of adding a unique class.
-let __sizeFreq: { w: Map<number, number>; h: Map<number, number> } | null = null;
+// Why: avoid one-off utility classes — only promote widths/heights that repeat
+type SizeFreq = { w: Map<number, number>; h: Map<number, number> };
 
-function shouldUseWidthClass(v: unknown): boolean {
+function shouldUseWidthClass(v: unknown, sizeFreq?: SizeFreq): boolean {
   if (typeof v !== 'number' || !isFinite(v)) return false;
-  if (!__sizeFreq) return true; // fallback to previous behavior when freq not computed
-  return (__sizeFreq.w.get(v) || 0) > 1;
+  if (!sizeFreq) return true;
+  return (sizeFreq.w.get(v) || 0) > 1;
 }
 
-function shouldUseHeightClass(v: unknown): boolean {
+function shouldUseHeightClass(v: unknown, sizeFreq?: SizeFreq): boolean {
   if (typeof v !== 'number' || !isFinite(v)) return false;
-  if (!__sizeFreq) return true;
-  return (__sizeFreq.h.get(v) || 0) > 1;
+  if (!sizeFreq) return true;
+  return (sizeFreq.h.get(v) || 0) > 1;
 }
 
 function collectSizeFreq(nodes: RenderNodeIR[], outW: Map<number, number>, outH: Map<number, number>): void {
@@ -61,7 +58,13 @@ function computeViewport(bounds: Bounds, union: Rect, padding: number = 4) {
   return { viewWidth, viewHeight, minXView, minYView };
 }
 
-// Format pixels with trimmed precision to avoid noise like 596.000244px
+function buildContentLayer(shapeHtml: string[], contentLayerStyle?: string): string {
+  return `<div class="content-layer"${contentLayerStyle ? ` style="${contentLayerStyle}"` : ''}>
+${shapeHtml.join('\n')}
+</div>`;
+}
+
+// Why: trim float noise (e.g. 596.000244px)
 function fmtPx(n: number): string {
   if (!isFinite(n)) return '0px';
   const v = Math.round(n * 100) / 100;
@@ -193,8 +196,16 @@ function layoutToCss(layout: RenderNodeIR['layout']): {
   const partsSize: string[] = [];
   const w = layout.width;
   const h = layout.height;
-  if (typeof w === 'number') partsSize.push(`width:${fmtPx(w)};`);
-  if (typeof h === 'number') partsSize.push(`height:${fmtPx(h)};`);
+  const cssWidth = layout.cssWidth;
+  const cssHeight = layout.cssHeight;
+  const wCss = cssWidth !== undefined
+    ? cssWidth
+    : (typeof w === 'number' ? fmtPx(w) : undefined);
+  const hCss = cssHeight !== undefined
+    ? cssHeight
+    : (typeof h === 'number' ? fmtPx(h) : undefined);
+  if (wCss !== undefined) partsSize.push(`width:${wCss};`);
+  if (hCss !== undefined) partsSize.push(`height:${hCss};`);
   if (typeof layout.flexGrow === 'number' && layout.flexGrow > 0) {
     partsSize.push(`flex-grow:${layout.flexGrow};`);
     if (typeof layout.flexShrink === 'number' && layout.flexShrink === 0) partsSize.push('flex-shrink:0;');
@@ -231,6 +242,7 @@ type RenderContext = {
   applySharedClass?: (css: string) => { className: string | null; newCss: string };
   omitPositionOverride?: boolean;
   usedClasses?: Set<string>;
+  sizeFreq?: SizeFreq;
 };
 
 function getRootPadding(irNodes: RenderNodeIR[]): { left: number; top: number } | null {
@@ -333,7 +345,9 @@ function extractLayoutCssForDebug(boxCss: string): string {
     'row-gap', 'column-gap',
     'box-sizing',
     'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
-    'flex-wrap'
+    'flex-wrap',
+    // Why: debug overlay needs to reveal text wrapping/alignment
+    'white-space', 'text-align'
   ]);
   const tokens = boxCss.split(';').map(s => s.trim()).filter(Boolean);
   const kept: string[] = [];
@@ -380,7 +394,28 @@ function renderWrapperBox(cfg: RenderBoxConfig): string {
   let outer = `${baseStart}${cssSeg.sizingCss}${outerCss}`;
 
   const containerCssForInner = layout.display === 'flex' ? cssSeg.containerCss : '';
-  let inner = `position:absolute;left:0;top:0;right:0;bottom:0;margin:auto;width:${fmtPx((layout as any).wrapper.contentWidth)};height:${fmtPx((layout as any).wrapper.contentHeight)};${containerCssForInner}${cssSeg.transformCss}${innerCss}`;
+  
+  // Why: wrapper carries inner content size used for centering
+  type WrapperInfo = { contentWidth: number; contentHeight: number; centerStrategy?: 'inset' | 'translate' };
+  const wrapper = (layout as any).wrapper as WrapperInfo | undefined;
+  const strategy = wrapper?.centerStrategy;
+  if (!strategy) {
+    throw new Error(`renderWrapperBox: missing wrapper.centerStrategy for node ${id}`);
+  }
+  const { contentWidth, contentHeight } = wrapper;
+  
+  let inner = '';
+  if (strategy === 'inset') {
+    inner = `position:absolute;left:0;top:0;right:0;bottom:0;margin:auto;` +
+            `width:${fmtPx(contentWidth)};height:${fmtPx(contentHeight)};` +
+            `${containerCssForInner}${cssSeg.transformCss}${innerCss}`;
+  } else {
+    // Why: 50%+negative margin centers in pre-transform coords; translate(-50%,-50%) runs in rotated coords and misaligns
+    const marginCss = `margin-left:${fmtPx(-contentWidth / 2)};margin-top:${fmtPx(-contentHeight / 2)};`;
+    inner = `position:absolute;left:50%;top:50%;${marginCss}` +
+            `width:${fmtPx(contentWidth)};height:${fmtPx(contentHeight)};` +
+            `${containerCssForInner}${cssSeg.transformCss}${innerCss}`;
+  }
 
   if (!(t.a === 1 && t.b === 0 && t.c === 0 && t.d === 1)) {
     const res = migrateShadowsToOuter(inner, outer);
@@ -445,8 +480,14 @@ function renderSingleBox(cfg: RenderBoxConfig): string {
   const { className, id, layout, boxCss, innerContent } = cfg;
   const opts = cfg.options;
   const t = layout.transform2x2;
-  const cssSeg = layoutToCss(layout);
   const cleaned = cleanBoxCssForSingleBox(boxCss);
+
+  // Why: respect textAutoResize: auto width/height should not be constrained to renderBounds
+  const adjustedLayout = { ...layout };
+  if (cleaned.hasAutoWidth) adjustedLayout.width = 'auto' as any;
+  if (cleaned.hasAutoHeight) adjustedLayout.height = 'auto' as any;
+
+  const cssSeg = layoutToCss(adjustedLayout);
   const isIdentity = t.a === 1 && t.b === 0 && t.c === 0 && t.d === 1;
   const transformPart = isIdentity ? '' : cssSeg.transformCss;
   let posPart = opts?.omitPosition ? '' : cssSeg.positioningCss;
@@ -505,7 +546,6 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
   if (!ctx.irNode) throw new Error('renderFrameNode: irNode missing');
   const layout = ctx.irNode.layout;
   let boxCss = ctx.mode === 'debug' ? extractLayoutCssForDebug(ctx.irNode.style.boxCss) : ctx.irNode.style.boxCss;
-  // Safe defaults cleanup: relative+0 offsets, transform-origin when no rotate/scale, flex defaults
   const cssCtx = {
     position: layout.position,
     hasRotateOrScale: !(layout.transform2x2.a === 1 && layout.transform2x2.b === 0 && layout.transform2x2.c === 0 && layout.transform2x2.d === 1),
@@ -519,14 +559,14 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
   if (ctx.mode === 'content') {
     const util = await layoutToTailwindClasses(layout, boxCss || '');
     if (util.classNames.length) utilClasses.push(...util.classNames);
-    const hasWidthClass = util.classNames.some((c) => /^w-\[.+\]$/.test(c));
-    const hasHeightClass = util.classNames.some((c) => /^h-\[.+\]$/.test(c));
-    if (!hasWidthClass && typeof layout.width === 'number' && shouldUseWidthClass(layout.width)) {
+    const hasCssWidth = typeof layout.cssWidth === 'string';
+    const hasCssHeight = typeof layout.cssHeight === 'string';
+    if (!hasCssWidth && typeof layout.width === 'number' && shouldUseWidthClass(layout.width, ctx.sizeFreq)) {
       const cw = `w-[${Math.round(layout.width*100)/100}px]`;
       utilClasses.push(cw);
       if (ctx.usedClasses) ctx.usedClasses.add(cw);
     }
-    if (!hasHeightClass && typeof layout.height === 'number' && shouldUseHeightClass(layout.height)) {
+    if (!hasCssHeight && typeof layout.height === 'number' && shouldUseHeightClass(layout.height, ctx.sizeFreq)) {
       const ch = `h-[${Math.round(layout.height*100)/100}px]`;
       utilClasses.push(ch);
       if (ctx.usedClasses) ctx.usedClasses.add(ch);
@@ -545,20 +585,15 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
     );
     innerHtml = parts.join('');
   }
-  // ✅ 使用 Figma 节点名称生成语义化 class，同时保留类型基类，避免破坏基础样式（box-sizing/position 等）
   if (ctx.mode === 'debug') {
-    // 调试层仅使用 debug 类
     var classNames: string[] = ['debug-box'];
   } else {
     const semantic = ctx.irNode.isMask
       ? 'mask-container'
       : getSemanticClassName(ctx.irNode.name || '', 'frame');
     const classSet = new Set<string>();
-    // 始终添加类型基类，确保继承到基础样式
     classSet.add('frame');
-    // 掩膜容器也保留其专用基类
     if (ctx.irNode.isMask) classSet.add('mask-container');
-    // 添加语义类（若与基类不同）
     if (semantic && semantic !== 'frame') classSet.add(semantic);
     var classNames: string[] = Array.from(classSet);
   }
@@ -569,10 +604,7 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
     boxCss = res.newCss;
   }
   const className = classNames.join(' ');
-  // Debug 尺寸策略：
-  // - 对带有“可见盒子几何”的容器（padding/background/border-radius），调试层强制使用布局尺寸，
-  //   确保 overlay 与内容的边框盒完全一致（不会因子内容行高/字体重排而产生偏差）。
-  // - 其他容器交由子节点自然撑开，避免深层级的累计误差。
+  // Why: for boxes with visible geometry (padding/bg/radius) force layout size to keep debug overlay aligned; others let children size naturally
   let debugOverrideSize = false;
   if (ctx.mode === 'debug' && !hasWrapper) {
     const cssForCheck = boxCss || '';
@@ -595,7 +627,11 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
 
 async function renderTextNode(ctx: RenderContext): Promise<string> {
   if (!ctx.irNode) throw new Error('renderTextNode: irNode missing');
-  let textHtml = ctx.mode === 'debug' ? '' : (ctx.irNode.content.type === 'text' ? ctx.irNode.content.html : '');
+  // Why: keep text content in debug mode for accurate flexbox sizing, but make it invisible
+  const rawTextHtml = (ctx.irNode.content.type === 'text' ? ctx.irNode.content.html : '');
+  let textHtml = ctx.mode === 'debug'
+    ? (rawTextHtml ? `<span style="visibility:hidden;">${rawTextHtml}</span>` : '')
+    : rawTextHtml;
   let boxCss = ctx.mode === 'debug' ? extractLayoutCssForDebug(ctx.irNode.style.boxCss) : ctx.irNode.style.boxCss;
   const cssCtx = {
     position: ctx.irNode.layout.position,
@@ -607,17 +643,23 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
   boxCss = optimizeBoxCss(boxCss, cssCtx);
   const utilClassesT: string[] = [];
   if (ctx.mode === 'content') {
-    const util = await layoutToTailwindClasses(ctx.irNode.layout, boxCss || '');
+    const layout = ctx.irNode.layout;
+    const util = await layoutToTailwindClasses(layout, boxCss || '');
     if (util.classNames.length) utilClassesT.push(...util.classNames);
-    const hasWidthClass = util.classNames.some((c) => /^w-\[.+\]$/.test(c));
-    const hasHeightClass = util.classNames.some((c) => /^h-\[.+\]$/.test(c));
-    const w = ctx.irNode.layout.width; const h = ctx.irNode.layout.height;
-    if (!hasWidthClass && typeof w === 'number' && shouldUseWidthClass(w)) {
+
+    // Why: respect textAutoResize: skip width/height classes when text uses auto sizing
+    const hasAutoWidth = /width\s*:\s*auto\s*(;|$)/i.test(boxCss || '');
+    const hasAutoHeight = /height\s*:\s*auto\s*(;|$)/i.test(boxCss || '');
+
+    const hasCssWidth = typeof layout.cssWidth === 'string';
+    const hasCssHeight = typeof layout.cssHeight === 'string';
+    const w = layout.width; const h = layout.height;
+    if (!hasCssWidth && typeof w === 'number' && !hasAutoWidth && shouldUseWidthClass(w, ctx.sizeFreq)) {
       const cw = `w-[${Math.round(w*100)/100}px]`;
       utilClassesT.push(cw);
       if (ctx.usedClasses) ctx.usedClasses.add(cw);
     }
-    if (!hasHeightClass && typeof h === 'number' && shouldUseHeightClass(h)) {
+    if (!hasCssHeight && typeof h === 'number' && !hasAutoHeight && shouldUseHeightClass(h, ctx.sizeFreq)) {
       const ch = `h-[${Math.round(h*100)/100}px]`;
       utilClassesT.push(ch);
       if (ctx.usedClasses) ctx.usedClasses.add(ch);
@@ -627,7 +669,7 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
       util.classNames.forEach((c: string) => ctx.usedClasses!.add(c));
     }
   }
-  // ✅ 使用 Figma 节点名称生成语义化 class，同时保留类型基类
+  
   if (ctx.mode === 'debug') {
     var classNames: string[] = ['debug-box'];
   } else {
@@ -667,7 +709,7 @@ async function renderSvgNode(ctx: RenderContext): Promise<string> {
   const svgFile = (ctx.irNode as any).svgFile || null;
   const svgContent = (ctx.irNode as any).svgContent || '';
   const wantsShape = ctx.mode === 'debug' && typeof svgContent === 'string' && svgContent.trim().length > 0;
-  // ✅ 使用 Figma 节点名称生成语义化 class，同时保留类型基类
+  
   let className = '';
   if (ctx.mode === 'debug') {
     className = wantsShape ? 'debug-svg shape-only' : 'debug-svg';
@@ -715,7 +757,7 @@ async function renderSvgNode(ctx: RenderContext): Promise<string> {
     if (ctx.usedClasses && util.classNames.length) {
       util.classNames.forEach((c: string) => ctx.usedClasses!.add(c));
     }
-    // Fallback: ensure flex-shrink:0 becomes shrink-0 class even if converter didn't map it
+    // Why: ensure shrink-0 when converter misses mapping
     if (/(^|;)\s*flex-shrink\s*:\s*0\s*;?/i.test(itemCss) && !/\bshrink-0\b/.test(className)) {
       className += ' shrink-0';
       itemCss = itemCss.replace(/(^|;)\s*flex-shrink\s*:\s*0\s*;?/ig, '$1');
@@ -751,12 +793,12 @@ async function renderShapeNode(ctx: RenderContext): Promise<string> {
       util.classNames.forEach((c) => ctx.usedClasses!.add(c));
     }
   }
-  // ✅ 使用 Figma 节点名称生成语义化 class，同时保留类型基类
+  
   if (ctx.mode === 'debug') {
     var classNames: string[] = ['debug-box'];
   } else {
     const semantic = getSemanticClassName(ctx.irNode.name || '', 'shape');
-    // 旧逻辑中始终带有 "shape rect" 两个类，这里保持向后兼容：
+    // Why: keep backward compatibility with legacy "shape rect" classes
     const classSet = new Set<string>(['shape', 'rect']);
     if (semantic && semantic !== 'shape') classSet.add(semantic);
     var classNames: string[] = Array.from(classSet);
@@ -789,12 +831,13 @@ async function renderNodeUnified(irNode: RenderNodeIR, ctx: RenderContext): Prom
   return renderShapeNode(ctx);
 }
 
-// --- Document assembly (now uses html-builder module) ---
+ 
 function wrapInDocument(config: DocumentConfig): string {
   const head = buildHtmlHead(config);
   const body = buildHtmlBody(config);
   const rawHtml = `<!doctype html>\n<html lang=\"en\">\n${head}\n${body}\n</html>`;
-  return formatHtml(rawHtml);
+  // Do not prettify here; let host decide formatting/minification
+  return rawHtml;
 }
 
 function buildDebugStyles(): string {
@@ -829,7 +872,6 @@ function buildDebugStyles(): string {
   mix-blend-mode: normal !important;
   opacity: 1 !important;
   overflow: visible !important;
-  /* 统一使用同一变量驱动粗细（同时作用于 outline 和 SVG 描边） */
   --bridge-stroke: calc(1px / var(--bridge-scale));
   outline: var(--bridge-stroke) solid rgba(4, 153, 255, var(--bridge-debug-alpha, 0));
   outline-offset: 0;
@@ -840,14 +882,11 @@ function buildDebugStyles(): string {
 .debug-box.has-wrapper > .debug-box { pointer-events: auto; }
 .debug-overlay .debug-box.is-hover, .debug-overlay .debug-svg.is-hover { z-index: 2147483600 !important; }
 .debug-overlay .debug-box.is-selected, .debug-overlay .debug-svg.is-selected { z-index: 2147483647 !important; }
-/* 状态统一通过 --bridge-stroke 控制粗细，颜色使用统一蓝色 */
-.debug-box.is-hover, .debug-svg.is-hover { --bridge-stroke: calc(2px / var(--bridge-scale)); outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
-.debug-box.is-selected, .debug-svg.is-selected { --bridge-stroke: calc(3px / var(--bridge-scale)); outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
-/* 形状模式保持与普通 overlay 一致，仅使用统一变量 */
-.debug-svg.shape-only.is-hover { outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
-.debug-svg.shape-only.is-selected { outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
-/* 形状描边在 hover/selected 时按与 outline 一致的粗细变化 */
-.debug-svg.is-hover svg *, .debug-svg.is-selected svg * { stroke-opacity: 1 !important; }
+  .debug-box.is-hover, .debug-svg.is-hover { --bridge-stroke: calc(2px / var(--bridge-scale)); outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
+  .debug-box.is-selected, .debug-svg.is-selected { --bridge-stroke: calc(3px / var(--bridge-scale)); outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
+  .debug-svg.shape-only.is-hover { outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
+  .debug-svg.shape-only.is-selected { outline: var(--bridge-stroke) solid var(--bridge-debug-blue) !important; }
+  .debug-svg.is-hover svg *, .debug-svg.is-selected svg * { stroke-opacity: 1 !important; }
 .debug-box.has-wrapper { outline: none !important; }
 .debug-box.has-wrapper > .debug-box { outline: calc(1px / var(--bridge-scale)) solid rgba(4, 153, 255, var(--bridge-debug-alpha, 0)); }
 .debug-box.has-wrapper.is-hover { outline: none !important; }
@@ -883,13 +922,13 @@ async function buildPreviewPieces(
     throw new Error('composition.absOrigin missing or invalid');
   }
 
-  // Precompute numeric width/height usage frequency for utility decision
-  {
+  // Why: precompute w/h usage frequency to decide utility vs inline
+  const __localSizeFreq = (() => {
     const wMap = new Map<number, number>();
     const hMap = new Map<number, number>();
     collectSizeFreq(irNodes, wMap, hMap);
-    __sizeFreq = { w: wMap, h: hMap };
-  }
+    return { w: wMap, h: hMap } as SizeFreq;
+  })();
 
   const boxCssList: string[] = irNodes.map((n) => (n?.style?.boxCss || ''));
   const shared = buildSharedClasses(boxCssList, 2);
@@ -903,10 +942,10 @@ async function buildPreviewPieces(
 
   const contentPromises = irNodes.map((irNode, idx) => {
     const omitPositionOverride = !!(pad && idx === 0);
-    return renderNodeUnified(irNode, { stylePrefix: '', irNode, cssCollector: dummyCssCollector, mode: 'content', applySharedClass: shared.applier, omitPositionOverride, usedClasses });
+    return renderNodeUnified(irNode, { stylePrefix: '', irNode, cssCollector: dummyCssCollector, mode: 'content', applySharedClass: shared.applier, omitPositionOverride, usedClasses, sizeFreq: __localSizeFreq });
   });
   const debugPromises = debugEnabled
-    ? irNodes.map((irNode) => renderNodeUnified(irNode, { stylePrefix: '', irNode, cssCollector: dummyCssCollector, mode: 'debug' }))
+    ? irNodes.map((irNode) => renderNodeUnified(irNode, { stylePrefix: '', irNode, cssCollector: dummyCssCollector, mode: 'debug', sizeFreq: __localSizeFreq }))
     : [];
   const [contentParts, debugParts] = await Promise.all([Promise.all(contentPromises), Promise.all(debugPromises)]);
   shapeHtml.push(...contentParts);
@@ -919,18 +958,8 @@ async function buildPreviewPieces(
 export async function createPreviewHtml(
   config: PreviewBuildInput
 ): Promise<PreviewHtmlResult> {
-  const { composition, irNodes, cssRules, renderUnion, googleFontsUrl, chineseFontsUrls, debugEnabled = false } = config || ({} as PreviewBuildInput);
-  if (!composition || typeof composition !== 'object') {
-    throw new Error('Invalid composition payload');
-  }
-  const bounds = composition.bounds as Bounds;
-  if (!bounds || typeof bounds.width !== 'number' || typeof bounds.height !== 'number') {
-    throw new Error('Composition bounds missing width/height');
-  }
-  const children = Array.isArray(composition.children) ? composition.children : [];
-  if (!children.length) {
-    throw new Error('Composition contains no children');
-  }
+  const { composition, irNodes, cssRules, renderUnion, debugEnabled = false } = config;
+  const { bounds } = composition;
 
   const { shapeHtml, debugHtml, usedClasses, viewport, contentLayerStyle, sharedCss } = await buildPreviewPieces(
     composition,
@@ -939,43 +968,34 @@ export async function createPreviewHtml(
     debugEnabled
   );
 
-  // 注意：这里的 bounds 表示“内容并集”的尺寸，而非设计画布尺寸
-  const contentBounds = { width: Math.ceil(renderUnion.width), height: Math.ceil(renderUnion.height) };
+  
   const overlayStr = debugEnabled ? debugHtml.join('\n') : '';
-  // 仅生成纯净文档（不包含调试样式与 overlay）
+
+  const baseStyles = buildBaseStyles();
   const utilityCss = buildUtilityCssSelective(usedClasses);
-  const html = wrapInDocument({
-    bodyHtml: shapeHtml.join('\n'),
-    viewport,
-    bounds: contentBounds,
-    fonts: { googleFontsUrl, chineseFontsUrls },
-    styles: { cssRules: `${cssRules || ''}\n${sharedCss}`, utilityCss },
-    contentLayerStyle,
-  });
+  const stylesText = `${baseStyles}\n${utilityCss}\n${cssRules || ''}\n${sharedCss}`;
+  const contentHtml = buildContentLayer(shapeHtml, contentLayerStyle);
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bridge Preview</title>
+    <style>${stylesText}</style>
+  </head>
+  <body>
+${contentHtml}
+  </body>
+</html>`;
   const debugCss = buildDebugStyles();
   return { html, baseWidth: viewport.width, baseHeight: viewport.height, renderUnion, debugHtml: overlayStr, debugCss };
 }
 
+// Internal: used by figmaToHtml for preview path; signature may change without notice
 export async function createPreviewAssets(
   config: PreviewBuildInput
 ): Promise<{ html: string; cssText: string; baseWidth: number; baseHeight: number; renderUnion: Rect; debugHtml: string; debugCss: string }> {
-  const { composition, irNodes, cssRules, renderUnion, googleFontsUrl, chineseFontsUrls, debugEnabled = false } = config || ({} as PreviewBuildInput);
-  if (!composition || typeof composition !== 'object') {
-    throw new Error('Invalid composition payload');
-  }
-  const bounds = composition.bounds as Bounds;
-  if (!bounds || typeof bounds.width !== 'number' || typeof bounds.height !== 'number') {
-    throw new Error('Composition bounds missing width/height');
-  }
-  const children = Array.isArray(composition.children) ? composition.children : [];
-  if (!children.length) {
-    throw new Error('Composition contains no children');
-  }
-
-  // Reserve 4px padding for debug overlay outline (max 3px when selected)
-  const { viewWidth, viewHeight, minXView, minYView } = computeViewport(bounds, renderUnion, 4);
-  const safeViewWidth = Math.ceil(viewWidth);
-  const safeViewHeight = Math.ceil(viewHeight);
+  const { composition, irNodes, cssRules, renderUnion, debugEnabled = false } = config;
+  const { bounds } = composition;
 
   const { shapeHtml, debugHtml, usedClasses, viewport, contentLayerStyle, sharedCss } = await buildPreviewPieces(
     composition,
@@ -985,81 +1005,51 @@ export async function createPreviewAssets(
   );
   const overlayStr = debugEnabled ? debugHtml.join('\n') : '';
 
-  // CSS text (was inline before)
-  const baseStyles = `html, body {\n  margin: 0;\n  font-family: -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Helvetica, Arial, sans-serif;\n  font-synthesis-weight: none;\n  background: transparent;\n  box-sizing: border-box;\n  overflow: hidden;\n}\n.viewport {\n  position: relative;\n  width: ${viewport.width}px;\n  height: ${viewport.height}px;\n  background: transparent;\n  box-sizing: border-box;\n  transform-origin: top left;\n}\n.view-offset {\n  position: absolute;\n  left: ${-viewport.offsetX}px;\n  top: ${-viewport.offsetY}px;\n  width: 100%;\n  height: 100%;\n  background: transparent;\n  box-sizing: border-box;\n}\n.composition {\n  position: absolute;\n  left: 0px;\n  top: 0px;\n  width: ${bounds.width}px;\n  height: ${bounds.height}px;\n  background: transparent;\n  box-sizing: border-box;\n}\n.content-layer {\n  position: relative;\n  z-index: 0;\n}\n.frame, .shape, .text, .svg-container, .mask-container {\n  box-sizing: border-box;\n  position: relative;\n  z-index: 0;\n}\n.svg-container > svg {\n  display: block;\n  width: 100%;\n  height: 100%;\n  shape-rendering: geometricPrecision;\n}\n.svg-container > img {\n  display: block;\n  width: 100%;\n  height: 100%;\n}`;
+  const baseStyles = buildBaseStyles();
   const utilityCss = buildUtilityCssSelective(usedClasses);
   const cssText = `${baseStyles}\n${utilityCss}\n${cssRules || ''}\n${sharedCss}`;
-  const fontLinks = buildFontLinks(googleFontsUrl, chineseFontsUrls);
-  const baseTag = `    <base href=\"/\">\n`;
-
-  const rawHtmlDoc = `<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Bridge Preview</title>\n${baseTag}${fontLinks}    <link rel=\"stylesheet\" href=\"/preview/styles.css\"/>\n  </head>\n  <body>\n    <div class=\"viewport\">\n      <div class=\"view-offset\">\n        <div class=\"composition\" data-figma-render=\"1\">\n          <div class=\"content-layer\"${contentLayerStyle ? ` style=\\\"${contentLayerStyle}\\\"` : ''}>\n${shapeHtml.join('\n')}\n          </div>\n        </div>\n      </div>\n    </div>\n  </body>\n</html>`;
-
-  const htmlDoc = formatHtml(rawHtmlDoc);
+  const htmlFragment = buildContentLayer(shapeHtml, contentLayerStyle);
 
   const debugCss = buildDebugStyles();
-  return { html: htmlDoc, cssText, baseWidth: viewport.width, baseHeight: viewport.height, renderUnion, debugHtml: overlayStr, debugCss };
+  // Keep raw HTML; host app may format or minify as needed
+  return { html: htmlFragment, cssText, baseWidth: viewport.width, baseHeight: viewport.height, renderUnion, debugHtml: overlayStr, debugCss };
 }
 
-// Build content pieces for output packaging: body HTML + CSS bundle (no inline <style>)
+// Internal: used by figmaToHtml for export path; signature may change without notice
 export async function createContentAssets(
-  irNodes: RenderNodeIR[],
-  cssRules: string,
-  googleFontsUrl?: string | null,
-  chineseFontsUrls?: string[]
-): Promise<{ bodyHtml: string; cssText: string; headLinks: string }> {
-  const dummyCssCollector = new CssCollector();
-  // Compute size frequencies for this content export
-  {
-    const wMap = new Map<number, number>();
-    const hMap = new Map<number, number>();
-    collectSizeFreq(irNodes, wMap, hMap);
-    __sizeFreq = { w: wMap, h: hMap };
-  }
-  const boxCssList: string[] = irNodes.map((n) => (n?.style?.boxCss || ''));
-  const shared = buildSharedClasses(boxCssList, 2);
-  const sharedCss = generateClassCss(shared.classes, '.figma-export');
+  config: PreviewBuildInput
+): Promise<{ bodyHtml: string; cssText: string; headLinks: string; baseWidth: number; baseHeight: number }> {
+  const { composition, irNodes, cssRules, renderUnion, debugEnabled = false } = config;
+  const { bounds } = composition;
 
-  const nodeHtml: string[] = [];
-  const usedClasses = new Set<string>();
-  {
-    const parts = await Promise.all(
-      irNodes.map((irNode) =>
-        renderNodeUnified(irNode, {
-          stylePrefix: '',
-          irNode,
-          cssCollector: dummyCssCollector,
-          mode: 'content',
-          applySharedClass: shared.applier,
-          usedClasses,
-        })
-      )
-    );
-    nodeHtml.push(...parts);
-  }
+  const { shapeHtml, usedClasses, viewport, contentLayerStyle, sharedCss } = await buildPreviewPieces(
+    composition,
+    irNodes,
+    renderUnion,
+    false  // debugEnabled: always false for export
+  );
 
-  const baseStyles = `.figma-export .svg-container > svg{display:block;width:100%;height:100%;shape-rendering:geometricPrecision;}
-.figma-export .svg-container > img{display:block;width:100%;height:100%;}`;
-  const utilityCss = buildUtilityCssSelective(usedClasses, '.figma-export');
+  const bodyHtml = buildContentLayer(shapeHtml, contentLayerStyle);
+
+  const baseStyles = buildBaseStyles();
+  const utilityCss = buildUtilityCssSelective(usedClasses);
   const cssText = `${baseStyles}\n${utilityCss}\n${cssRules || ''}\n${sharedCss}`;
-  const headLinks = buildFontLinks(googleFontsUrl, chineseFontsUrls);
-
-  return { bodyHtml: nodeHtml.join('\n'), cssText, headLinks };
+  const headLinks = '';
+  return { bodyHtml, cssText, headLinks, baseWidth: viewport.width, baseHeight: viewport.height };
 }
 
 export async function createContentHtml(
   irNodes: RenderNodeIR[],
-  cssRules: string,
-  googleFontsUrl?: string | null,
-  chineseFontsUrls?: string[]
+  cssRules: string
 ): Promise<string> {
   const dummyCssCollector = new CssCollector();
-  // Compute size frequencies for this content export
-  {
+  // Why: compute size frequencies for this content export
+  const __localSizeFreq: SizeFreq = (() => {
     const wMap = new Map<number, number>();
     const hMap = new Map<number, number>();
     collectSizeFreq(irNodes, wMap, hMap);
-    __sizeFreq = { w: wMap, h: hMap };
-  }
+    return { w: wMap, h: hMap } as SizeFreq;
+  })();
   const boxCssList: string[] = irNodes.map((n) => (n?.style?.boxCss || ''));
   const shared = buildSharedClasses(boxCssList, 2);
   const sharedCss = generateClassCss(shared.classes, '.figma-export');
@@ -1076,6 +1066,7 @@ export async function createContentHtml(
           mode: 'content',
           applySharedClass: shared.applier,
           usedClasses,
+          sizeFreq: __localSizeFreq,
         })
       )
     );
@@ -1086,8 +1077,8 @@ export async function createContentHtml(
 .figma-export .svg-container > img{display:block;width:100%;height:100%;}`;
   const utilityCss = buildUtilityCssSelective(usedClasses, '.figma-export');
   const styles = `${baseStyles}\n${utilityCss}\n${cssRules || ''}\n${sharedCss}`;
-  const fontLinks = buildFontLinks(googleFontsUrl, chineseFontsUrls);
 
-  const raw = `<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Exported Content</title>\n${fontLinks}    <style>${styles}</style>\n  </head>\n  <body>\n    <div class=\"figma-export\">\n${nodeHtml.join('\n')}\n    </div>\n  </body>\n</html>`;
-  return formatHtml(raw);
+  const raw = `<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Exported Content</title>\n    <style>${styles}</style>\n  </head>\n  <body>\n    <div class=\"figma-export\">\n${nodeHtml.join('\n')}\n    </div>\n  </body>\n</html>`;
+  // Return raw HTML; host can choose to format/minify
+  return raw;
 }

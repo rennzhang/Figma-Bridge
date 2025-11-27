@@ -1,0 +1,44 @@
+{
+  "name": "figma-html-bridge",
+  "version": "0.2.0",
+  "description": "Convert Figma designs to HTML/CSS via intermediate representation",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kingkongshot/Figma-Bridge",
+    "directory": "packages/bridge-pipeline"
+  },
+  "homepage": "https://github.com/kingkongshot/Figma-Bridge#readme",
+  "bugs": {
+    "url": "https://github.com/kingkongshot/Figma-Bridge/issues"
+  },
+  "keywords": [
+    "figma",
+    "html",
+    "css",
+    "design-to-code",
+    "figma-to-html",
+    "figma-api",
+    "rendering-pipeline",
+    "intermediate-representation"
+  ],
+  "author": "kingkongshot",
+  "license": "MIT",
+  "dependencies": {
+    "cheerio": "^1.1.2"
+  },
+  "devDependencies": {
+    "@types/cheerio": "^0.22.35"
+  }
+}
+

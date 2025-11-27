@@ -17,18 +17,25 @@ export type LayoutInfo = {
   left?: number;
   top?: number;
 
+  // Flex item semantics
   flexGrow?: number;
   flexShrink?: number;
   flexBasis?: number | 'auto';
   alignSelf?: 'auto' | 'flex-start' | 'center' | 'flex-end' | 'stretch';
 
-  width: number | 'auto';
-  height: number | 'auto';
+  // Sizing: px for geometry/layout only
+  width: number;
+  height: number;
+  // Optional CSS overrides for width/height. When present,渲染层应优先使用它们生成
+  // `width:` / `height:`，数值字段继续只用于几何/布局计算。
+  cssWidth?: string;
+  cssHeight?: string;
   transform2x2: { a: number; b: number; c: number; d: number };
   origin: 'top left' | 'center';
   // For rotated/reflected flex items, renderer may allocate an outer reserved box
   // and put the visual transform on an inner box to avoid non-uniform stroke scaling.
-  wrapper?: { contentWidth: number; contentHeight: number };
+  // centerStrategy is optional to keep backward compatibility with existing renders.
+  wrapper?: { contentWidth: number; contentHeight: number; centerStrategy?: 'inset' | 'translate' };
 };
 
 export type StyleInfo = {
@@ -75,10 +82,6 @@ export type DocumentConfig = {
   bodyHtml: string;
   viewport: Viewport;
   bounds: Bounds;
-  fonts?: {
-    googleFontsUrl?: string | null;
-    chineseFontsUrls?: string[];
-  };
   styles?: {
     cssRules?: string;
     utilityCss?: string;
@@ -108,7 +111,5 @@ export type PreviewBuildInput = {
   irNodes: RenderNodeIR[];
   cssRules: string;
   renderUnion: Rect;
-  googleFontsUrl?: string | null;
-  chineseFontsUrls?: string[];
   debugEnabled?: boolean;
 };
