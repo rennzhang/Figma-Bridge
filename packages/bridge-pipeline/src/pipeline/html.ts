@@ -394,7 +394,7 @@ function renderWrapperBox(cfg: RenderBoxConfig): string {
   let outer = `${baseStart}${cssSeg.sizingCss}${outerCss}`;
 
   const containerCssForInner = layout.display === 'flex' ? cssSeg.containerCss : '';
-  
+
   // Why: wrapper carries inner content size used for centering
   type WrapperInfo = { contentWidth: number; contentHeight: number; centerStrategy?: 'inset' | 'translate' };
   const wrapper = (layout as any).wrapper as WrapperInfo | undefined;
@@ -403,7 +403,7 @@ function renderWrapperBox(cfg: RenderBoxConfig): string {
     throw new Error(`renderWrapperBox: missing wrapper.centerStrategy for node ${id}`);
   }
   const { contentWidth, contentHeight } = wrapper;
-  
+
   let inner = '';
   if (strategy === 'inset') {
     inner = `position:absolute;left:0;top:0;right:0;bottom:0;margin:auto;` +
@@ -511,17 +511,23 @@ function renderSingleBox(cfg: RenderBoxConfig): string {
   const baseStart = `${posPart}${transformPart}`;
 
   let sizeCss = cssSeg.sizingCss;
-  if (opts?.mode === 'content' && className) {
-    const tokens = new Set((className || '').split(/\s+/).filter(Boolean));
-    function drop(prop: string) {
-      sizeCss = sizeCss.replace(new RegExp(`(^|;)\\s*${prop}\\s*:[^;]+;?`, 'gi'), '$1');
+  if (opts?.mode === 'content') {
+    if (opts.ignoreWidthHeight) {
+      // 文本容器：无论 layout 尺寸如何，一律移除 size 段中的 width/height
+      sizeCss = sizeCss.replace(/(^|;)\s*width\s*:[^;]+;?/gi, '$1');
+      sizeCss = sizeCss.replace(/(^|;)\s*height\s*:[^;]+;?/gi, '$1');
+    } else if (className) {
+      const tokens = new Set((className || '').split(/\s+/).filter(Boolean));
+      function drop(prop: string) {
+        sizeCss = sizeCss.replace(new RegExp(`(^|;)\\s*${prop}\\s*:[^;]+;?`, 'gi'), '$1');
+      }
+      if ([...tokens].some(c => /^w-\[.+\]$/.test(c) || c === 'w-full')) drop('width');
+      if ([...tokens].some(c => /^h-\[.+\]$/.test(c) || c === 'h-full')) drop('height');
+      if (tokens.has('shrink-0')) drop('flex-shrink');
+      if (tokens.has('self-stretch') || tokens.has('self-start') || tokens.has('self-end') || tokens.has('self-center') || tokens.has('self-baseline')) drop('align-self');
+      if (tokens.has('grow')) drop('flex-grow');
+      if ([...tokens].some(c => c === 'basis-0' || c === 'basis-auto')) drop('flex-basis');
     }
-    if ([...tokens].some(c => /^w-\[.+\]$/.test(c) || c === 'w-full')) drop('width');
-    if ([...tokens].some(c => /^h-\[.+\]$/.test(c) || c === 'h-full')) drop('height');
-    if (tokens.has('shrink-0')) drop('flex-shrink');
-    if (tokens.has('self-stretch') || tokens.has('self-start') || tokens.has('self-end') || tokens.has('self-center') || tokens.has('self-baseline')) drop('align-self');
-    if (tokens.has('grow')) drop('flex-grow');
-    if ([...tokens].some(c => c === 'basis-0' || c === 'basis-auto')) drop('flex-basis');
   }
 
   const containerPart = opts?.mode === 'debug' ? cssSeg.containerCss : '';
@@ -603,6 +609,8 @@ async function renderFrameNode(ctx: RenderContext): Promise<string> {
     if (res.className) classNames.push(res.className);
     boxCss = res.newCss;
   }
+	  classNames = Array.from(new Set(classNames));
+
   const className = classNames.join(' ');
   // Why: for boxes with visible geometry (padding/bg/radius) force layout size to keep debug overlay aligned; others let children size naturally
   let debugOverrideSize = false;
@@ -645,31 +653,22 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
   if (ctx.mode === 'content') {
     const layout = ctx.irNode.layout;
     const util = await layoutToTailwindClasses(layout, boxCss || '');
-    if (util.classNames.length) utilClassesT.push(...util.classNames);
 
-    // Why: respect textAutoResize: skip width/height classes when text uses auto sizing
-    const hasAutoWidth = /width\s*:\s*auto\s*(;|$)/i.test(boxCss || '');
-    const hasAutoHeight = /height\s*:\s*auto\s*(;|$)/i.test(boxCss || '');
+    // 文本容器：不保留任何显式宽高类，统一交给内容自然撑开
+    const filteredClasses = util.classNames.filter((c: string) => {
+      if (c === 'w-full' || c === 'h-full') return false;
+      if (/^w-\[.+\]$/.test(c)) return false;
+      if (/^h-\[.+\]$/.test(c)) return false;
+      return true;
+    });
+    if (filteredClasses.length) utilClassesT.push(...filteredClasses);
 
-    const hasCssWidth = typeof layout.cssWidth === 'string';
-    const hasCssHeight = typeof layout.cssHeight === 'string';
-    const w = layout.width; const h = layout.height;
-    if (!hasCssWidth && typeof w === 'number' && !hasAutoWidth && shouldUseWidthClass(w, ctx.sizeFreq)) {
-      const cw = `w-[${Math.round(w*100)/100}px]`;
-      utilClassesT.push(cw);
-      if (ctx.usedClasses) ctx.usedClasses.add(cw);
-    }
-    if (!hasCssHeight && typeof h === 'number' && !hasAutoHeight && shouldUseHeightClass(h, ctx.sizeFreq)) {
-      const ch = `h-[${Math.round(h*100)/100}px]`;
-      utilClassesT.push(ch);
-      if (ctx.usedClasses) ctx.usedClasses.add(ch);
-    }
     boxCss = util.remainingCss;
-    if (ctx.usedClasses && util.classNames.length) {
-      util.classNames.forEach((c: string) => ctx.usedClasses!.add(c));
+    if (ctx.usedClasses && filteredClasses.length) {
+      filteredClasses.forEach((c: string) => ctx.usedClasses!.add(c));
     }
   }
-  
+
   if (ctx.mode === 'debug') {
     var classNames: string[] = ['debug-box'];
   } else {
@@ -689,6 +688,8 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
     textHtml = await transformSpanInlineStyles(textHtml, ctx.usedClasses);
   }
 
+	classNames = Array.from(new Set(classNames));
+
   const className = classNames.join(' ');
   const hasWrapper = !!(ctx.irNode.layout as any).wrapper;
   const debugOverrideSize = false;
@@ -700,7 +701,7 @@ async function renderTextNode(ctx: RenderContext): Promise<string> {
     layout: ctx.irNode.layout,
     boxCss,
     innerContent: textHtml,
-    options: { innerClassName: ctx.mode === 'debug' ? 'debug-box' : undefined, debugOverrideSize, omitPosition, mode: ctx.mode, hasStroke }
+    options: { innerClassName: ctx.mode === 'debug' ? 'debug-box' : undefined, debugOverrideSize, omitPosition, mode: ctx.mode, hasStroke, ignoreWidthHeight: ctx.mode === 'content' }
   });
 }
 
@@ -709,7 +710,7 @@ async function renderSvgNode(ctx: RenderContext): Promise<string> {
   const svgFile = (ctx.irNode as any).svgFile || null;
   const svgContent = (ctx.irNode as any).svgContent || '';
   const wantsShape = ctx.mode === 'debug' && typeof svgContent === 'string' && svgContent.trim().length > 0;
-  
+
   let className = '';
   if (ctx.mode === 'debug') {
     className = wantsShape ? 'debug-svg shape-only' : 'debug-svg';
@@ -793,7 +794,7 @@ async function renderShapeNode(ctx: RenderContext): Promise<string> {
       util.classNames.forEach((c) => ctx.usedClasses!.add(c));
     }
   }
-  
+
   if (ctx.mode === 'debug') {
     var classNames: string[] = ['debug-box'];
   } else {
@@ -809,6 +810,8 @@ async function renderShapeNode(ctx: RenderContext): Promise<string> {
     if (res.className) classNames.push(res.className);
     boxCss = res.newCss;
   }
+	classNames = Array.from(new Set(classNames));
+
   const className = classNames.join(' ');
   const hasWrapper = !!(ctx.irNode.layout as any).wrapper;
   const debugOverrideSize = ctx.mode === 'debug' ? !hasWrapper : false;
@@ -831,7 +834,7 @@ async function renderNodeUnified(irNode: RenderNodeIR, ctx: RenderContext): Prom
   return renderShapeNode(ctx);
 }
 
- 
+
 function wrapInDocument(config: DocumentConfig): string {
   const head = buildHtmlHead(config);
   const body = buildHtmlBody(config);
@@ -968,7 +971,7 @@ export async function createPreviewHtml(
     debugEnabled
   );
 
-  
+
   const overlayStr = debugEnabled ? debugHtml.join('\n') : '';
 
   const baseStyles = buildBaseStyles();
