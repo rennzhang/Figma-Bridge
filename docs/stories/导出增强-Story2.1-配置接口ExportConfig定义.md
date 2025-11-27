@@ -23,14 +23,12 @@
 
 ```typescript
 export interface ExportConfig {
-  styling: {
-    mode: 'local' | 'tailwind-cdn' | 'tailwind-ready';
-    classExtension: 'conservative' | 'aggressive';
-    tailwind?: {
-      version: 'v3' | 'v4';
-      preflight: boolean;
-      cdnUrl?: string;
-    };
+  mode: 'local' | 'tailwind-cdn';
+  classExtension: 'conservative' | 'aggressive';
+  tailwind?: {
+    version: 'v3' | 'v4';
+    preflight: boolean;
+    cdnUrl?: string;
   };
   units: {
     default: 'px' | 'rem';
@@ -44,10 +42,8 @@ export interface ExportConfig {
 
 ```typescript
 export const DEFAULT_CONFIG: ExportConfig = {
-  styling: {
-    mode: 'local',
-    classExtension: 'conservative'
-  },
+  mode: 'local',
+  classExtension: 'conservative',
   units: {
     default: 'px',
     remBase: 16,
@@ -78,7 +74,7 @@ export const PRESETS = {
 
 ### 文件修改/新建
 
-- `src/types/config.ts`（新建）或扩展现有类型文件
+- `src/types/export-config.ts`（新建）或扩展现有类型文件
 
 ## PRD 追溯
 

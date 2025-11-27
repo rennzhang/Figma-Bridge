@@ -11,7 +11,7 @@
 
 ## 目标概述
 
-- **G1**：支持三种导出模式（local/tailwind-cdn/tailwind-ready）
+- **G1**：支持两种导出模式（local/tailwind-cdn）
 - **G2**：扩展类名覆盖范围，减少行内样式 35-45%
 - **G3**：支持 px→rem 转换
 - **G4**：新增配置面板 UI
@@ -54,14 +54,13 @@ Epic2（导出模式支持）  →  Epic3（rem 转换功能）
 | Story1.4 | 策略配置和类名白名单扩展 | P0 | [链接](../stories/导出增强-Story1.4-策略配置和类名白名单扩展.md) |
 | Story1.5 | utility-css 生成规则扩展 | P0 | [链接](../stories/导出增强-Story1.5-utility-css生成规则扩展.md) |
 
-### Epic2: 导出模式支持（5 个 Story）
+### Epic2: 导出模式支持（4 个 Story）
 
 | Story ID | Story 名称 | 优先级 | 文件路径 |
 |----------|-----------|--------|----------|
 | Story2.1 | 配置接口 ExportConfig 定义 | P0 | [链接](../stories/导出增强-Story2.1-配置接口ExportConfig定义.md) |
 | Story2.2 | local 模式实现（默认） | P0 | [链接](../stories/导出增强-Story2.2-local模式实现.md) |
 | Story2.3 | tailwind-cdn 模式实现 | P0 | [链接](../stories/导出增强-Story2.3-tailwind-cdn模式实现.md) |
-| Story2.4 | tailwind-ready 模式实现 | P1 | [链接](../stories/导出增强-Story2.4-tailwind-ready模式实现.md) |
 | Story2.5 | utility CSS 过滤逻辑 | P0 | [链接](../stories/导出增强-Story2.5-utility-CSS过滤逻辑.md) |
 
 ### Epic3: rem 转换功能（4 个 Story）
@@ -88,8 +87,8 @@ Epic2（导出模式支持）  →  Epic3（rem 转换功能）
 | 维度 | 数量 |
 |------|------|
 | Epic 总数 | 4 |
-| Story 总数 | 19 |
-| P0 Story | 10 |
+| Story 总数 | 18 |
+| P0 Story | 9 |
 | P1 Story | 5 |
 | P2 Story | 5 |
 | 预计总工作量 | 9-15 天 |

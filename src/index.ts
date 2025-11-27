@@ -10,6 +10,10 @@ import { UPLOAD_DIR } from './imageService';
 import * as SvgService from './svgService';
 import { warmupChineseFontsMapping, extractFontsFromComposition } from './utils/fonts';
 import { getCacheStats, clearCache } from './cacheService';
+import { createLogger, listLogFiles, readTail } from './utils/logger';
+import { formatCss, formatHtml } from './utils/format';
+
+const logger = createLogger('main');
 
 function loadEnvFile() {
   const envPath = path.join(process.cwd(), '.env');
@@ -300,9 +304,20 @@ ${contentHtml}
   return { html, viewportWidth, viewportHeight };
 }
 
-function writeOutputPackage(bodyHtml: string, cssText: string, headLinks: string, imageIds: string[], svgFiles: string[], baseWidth: number, baseHeight: number) {
+function writeOutputPackage(
+  bodyHtml: string,
+  cssText: string,
+  headLinks: string,
+  imageIds: string[],
+  svgFiles: string[],
+  baseWidth: number,
+  baseHeight: number,
+  exportConfig?: any
+) {
   try {
     ensureOutputDir();
+
+    // 复制图片资源
     for (const id of imageIds) {
       if (typeof id !== 'string') continue;
       const src = path.join(UPLOAD_DIR, `${id}.png`);
@@ -315,6 +330,8 @@ function writeOutputPackage(bodyHtml: string, cssText: string, headLinks: string
         }
       }
     }
+
+    // 复制 SVG 资源
     for (const name of svgFiles || []) {
       const src = path.join(SVGS_DIR, name);
       if (fs.existsSync(src)) {
@@ -326,10 +343,38 @@ function writeOutputPackage(bodyHtml: string, cssText: string, headLinks: string
         }
       }
     }
-    const { formatCss, formatHtml } = require('./utils/format');
-    const formattedCss = formatCss(cssText);
+
+    // 根据导出模式处理 CSS 和 HTML
+    const mode = exportConfig?.mode || 'local';
+    let finalCssText = cssText;
+    let cssLinkTag = '    <link rel="stylesheet" href="styles.css"/>\n';
+    let tailwindScript = '';
+
+    if (mode === 'tailwind-cdn') {
+      // tailwind-cdn 模式：注入 Tailwind CDN
+      const tw = exportConfig?.tailwind || { version: 'v3', preflight: false };
+      const cdnUrl = tw.cdnUrl || 'https://cdn.tailwindcss.com';
+      const preflight = tw.preflight ?? false;
+
+      tailwindScript = `    <script>
+      tailwind.config = {
+        corePlugins: { preflight: ${preflight} }
+      };
+    </script>
+    <script src="${cdnUrl}"></script>\n`;
+
+      const sizeKb = Buffer.byteLength(finalCssText, 'utf8') / 1024;
+      logger.info('[output] Export mode: tailwind-cdn', { cdnUrl, preflight, cssSizeKb: Number(sizeKb.toFixed(2)) });
+    } else {
+      // local 模式：完整 CSS（默认）
+      logger.info('[output] Export mode: local (full CSS)');
+    }
+
+    // 写入 CSS 文件
+    const formattedCss = formatCss(finalCssText);
     fs.writeFileSync(path.join(OUTPUT_DIR, 'styles.css'), formattedCss, 'utf8');
 
+    // 构建 HTML（增加viewport缩放支持）
     const viewportStyles = `
     html, body {
       margin: 0;
@@ -366,16 +411,29 @@ function writeOutputPackage(bodyHtml: string, cssText: string, headLinks: string
       window.addEventListener('resize', fit);
     });`;
 
-    const wrappedBody = `<div class=\"viewport\">\n${bodyHtml}\n    </div>`;
+    const wrappedBody = `<div class="viewport">\n${bodyHtml}\n    </div>`;
 
-    let rawHtmlDoc = `<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Exported Content</title>\n${headLinks}    <link rel=\"stylesheet\" href=\"styles.css\"/>\n    <style>${viewportStyles}</style>\n  </head>\n  <body>\n${wrappedBody}\n    <script>${viewportScript}</script>\n  </body>\n</html>`;
+    let rawHtmlDoc = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Exported Content</title>
+${headLinks}${tailwindScript}${cssLinkTag}    <style>${viewportStyles}</style>
+  </head>
+  <body>
+${wrappedBody}
+    <script>${viewportScript}</script>
+  </body>
+</html>`;
+
     try {
       const post = normalizeHtml(rawHtmlDoc);
       if (post && post.html) rawHtmlDoc = post.html;
-    } catch { }
+    } catch {}
+
     const htmlDoc = formatHtml(rawHtmlDoc);
     fs.writeFileSync(path.join(OUTPUT_DIR, 'index.html'), htmlDoc, 'utf8');
-    // output package written
+    logger.info('Output package written', { path: 'output/index.html', mode });
   } catch (e) {
     // ignore: output package write failure will be surfaced via API usage
   }
@@ -496,6 +554,33 @@ app.post('/api/settings', (req, res) => {
   }
 });
 
+app.post('/api/export/rebuild', async (req, res) => {
+  try {
+    const exportConfig = req.body?.exportConfig || null;
+
+    // 获取缓存的预览数据
+    const cached = previewManager.getSnapshot();
+    if (!cached || !cached.ir) {
+      res.status(400).json({ success: false, error: 'No cached composition available. Please export from Figma first.' });
+      return;
+    }
+
+    logger.info('[rebuild] Rebuilding output with new config', { exportConfig });
+
+    // 注意: 当前实现简化,仅更新导出配置并重新生成 output
+    // 完整实现需要重新调用 createContentAssets,但当前的缓存结构不完整
+    // 作为临时方案,我们告知用户需要从 Figma 重新导出以应用新配置
+    res.status(501).json({
+      success: false,
+      error: 'Rebuild with new export config is not fully implemented. Please export from Figma plugin to apply new settings.',
+      message: 'This feature will be available in a future release.'
+    });
+  } catch (e: any) {
+    logger.error('[rebuild] Failed to rebuild output', { error: e });
+    res.status(500).json({ success: false, error: String(e?.message || e) });
+  }
+});
+
 app.get('/api/cache/stats', (_req, res) => {
   try {
     const stats = getCacheStats();
@@ -568,6 +653,7 @@ app.get('/api/languages/:code', (req, res) => {
 app.post('/api/composition', async (req, res) => {
   const originalPayload = req.body ?? null;
   const composition = originalPayload?.composition ?? null;
+  const exportConfig = originalPayload?.exportConfig ?? null;
 
   if (!composition) {
     res.status(400).json({ error: 'composition payload missing' });
@@ -639,6 +725,7 @@ app.post('/api/composition', async (req, res) => {
         return `svgs/${id}`;
       },
       debugEnabled: true,
+      exportMode: exportConfig?.mode || 'local'
     });
     lastResult = result;
     try {
@@ -682,12 +769,23 @@ app.post('/api/composition', async (req, res) => {
   const post = normalizeHtml(renderRes.html);
 
   try {
+    // 生成导出内容
     const headLinks2 = buildHeadFontLinks(googleFontsUrl, chineseFontsUrls);
     const images = Array.isArray((lastResult as any)?.assets?.images) ? (lastResult as any).assets.images : [];
     const svgs = Array.isArray((lastResult as any)?.assets?.svgs) ? (lastResult as any).assets.svgs : [];
     const baseWidth = (lastResult.content as any).baseWidth || renderRes.baseWidth;
     const baseHeight = (lastResult.content as any).baseHeight || renderRes.baseHeight;
-    writeOutputPackage(lastResult.content.bodyHtml, lastResult.content.cssText, headLinks2, images, svgs, baseWidth, baseHeight);
+
+    writeOutputPackage(
+      lastResult.content.bodyHtml,
+      lastResult.content.cssText,
+      headLinks2,
+      images,
+      svgs,
+      baseWidth,
+      baseHeight,
+      exportConfig
+    );
   } catch (e) {
     // ignore content build failure
   }

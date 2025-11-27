@@ -69,7 +69,8 @@
       "Bash(bmad uninstall --help:*)",
       "Bash(bmad uninstall:*)",
       "Bash(bmad install:*)",
-      "Bash(printf:*)"
+      "Bash(printf:*)",
+      "Bash(xargs cat:*)"
     ],
     "deny": []
   }

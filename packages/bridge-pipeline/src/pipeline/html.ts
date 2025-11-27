@@ -1,4 +1,5 @@
 import type { RenderNodeIR, DocumentConfig, Viewport, Bounds, Rect, RenderBoxConfig, RenderBoxOptions, PreviewBuildInput } from './types';
+import type { ExportMode } from '../types/export-config';
 import { CssCollector } from '../utils/cssCollector';
 import { buildSharedClasses, generateClassCss } from '../utils/classExtractor';
 import { optimizeBoxCss } from '../utils/css-optimizer';
@@ -1020,7 +1021,8 @@ export async function createPreviewAssets(
 
 // Internal: used by figmaToHtml for export path; signature may change without notice
 export async function createContentAssets(
-  config: PreviewBuildInput
+  config: PreviewBuildInput,
+  options?: { mode?: ExportMode }
 ): Promise<{ bodyHtml: string; cssText: string; headLinks: string; baseWidth: number; baseHeight: number }> {
   const { composition, irNodes, cssRules, renderUnion, debugEnabled = false } = config;
   const { bounds } = composition;
@@ -1034,8 +1036,9 @@ export async function createContentAssets(
 
   const bodyHtml = buildContentLayer(shapeHtml, contentLayerStyle);
 
+  const mode: ExportMode = options?.mode ?? 'local';
   const baseStyles = buildBaseStyles();
-  const utilityCss = buildUtilityCssSelective(usedClasses);
+  const utilityCss = mode === 'tailwind-cdn' ? '' : buildUtilityCssSelective(usedClasses);
   const cssText = `${baseStyles}\n${utilityCss}\n${cssRules || ''}\n${sharedCss}`;
   const headLinks = '';
   return { bodyHtml, cssText, headLinks, baseWidth: viewport.width, baseHeight: viewport.height };

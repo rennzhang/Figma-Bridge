@@ -87,6 +87,14 @@ export type DocumentConfig = {
     utilityCss?: string;
   };
   contentLayerStyle?: string;
+  exportConfig?: {
+    mode?: 'local' | 'tailwind-cdn';
+    tailwind?: {
+      version?: 'v3' | 'v4';
+      preflight?: boolean;
+      cdnUrl?: string;
+    };
+  };
 };
 
 export type RenderBoxOptions = {

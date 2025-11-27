@@ -13,10 +13,9 @@
 
 ## 业务价值
 
-- 支持三种导出模式，满足不同集成场景
+- 支持两种导出模式，满足不同集成场景
 - `local`：零依赖、离线可用
-- `tailwind-cdn`：注入 CDN，最小化本地 CSS
-- `tailwind-ready`：只生成类名，用户自己集成 Tailwind
+- `tailwind-cdn`：注入 CDN，最小化本地 CSS，用户可通过删除 CDN 标签自行集成 Tailwind
 
 ## 功能范围
 
@@ -32,11 +31,7 @@
 - 生成类名 + 最小化本地 CSS（兜底样式）
 - 输出：`index.html`（含 CDN）+ `styles.css`（极小）
 - CDN 配置：版本（v3/v4）、preflight 开关、CDN URL
-
-### 5.1.3 tailwind-ready 模式
-
-- 只生成类名，不生成 CSS
-- 输出：`index.html`（只含类名）+ `tailwind.config.js`（可选 safelist）
+- **用户友好**：用户可直接打开 HTML 查看效果，如需集成到项目中，只需删除 CDN 的 script 标签
 
 ## 验收标准
 
@@ -48,13 +43,14 @@
 
 ## 关联 Stories
 
-| Story ID | 名称 | 优先级 |
-|----------|------|--------|
-| Story2.1 | 配置接口 ExportConfig 定义 | P0 |
-| Story2.2 | local 模式实现（默认） | P0 |
-| Story2.3 | tailwind-cdn 模式实现 | P0 |
-| Story2.4 | tailwind-ready 模式实现 | P1 |
-| Story2.5 | utility CSS 过滤逻辑 | P0 |
+| Story ID | 名称 | 优先级 | 状态 |
+|----------|------|--------|------|
+| Story2.1 | 配置接口 ExportConfig 定义 | P0 | ✅ 已完成 |
+| Story2.2 | local 模式实现（默认） | P0 | ✅ 已完成 |
+| Story2.3 | tailwind-cdn 模式实现 | P0 | ✅ 已完成 |
+| Story2.5 | utility CSS 过滤逻辑 | P0 | ✅ 已完成 |
+
+**注意**：Story2.4 (tailwind-ready 模式) 已移除，原因是用户无法直接查看静态页面效果，不够用户友好。tailwind-cdn 模式已满足需求，用户可通过删除 CDN 标签自行集成。
 
 ## 技术要点
 
@@ -73,7 +69,7 @@
 
 ---
 
-## PRD 原文引用
+## PRD 原文引用（已调整）
 
 ### 5.1 导出模式（新增）
 
@@ -94,13 +90,7 @@
   - 版本选择：v3 / v4
   - preflight 开关（默认关闭）
   - CDN URL 可配（支持企业内网镜像）
-
-#### 5.1.3 tailwind-ready 模式
-- 只生成 Tailwind-like 类名，不生成任何 CSS
-- 用户在自己的项目中集成 Tailwind（配置 safelist）
-- 输出文件：
-  - `index.html`（只包含类名和行内样式）
-  - `tailwind.config.js`（可选，包含所有用到的任意值类的 safelist）
+- **用户友好**：用户可直接打开 HTML 查看效果，如需集成到项目中，只需删除 CDN 的 script 标签
 
 ### FR1：Tailwind CDN 注入（功能需求）
 当 `styling.mode = tailwind-cdn` 时，在导出 HTML 的 `<head>` 注入：
@@ -123,3 +113,5 @@
 - `styles.css` 大小 <5KB（只包含基础和兜底样式）
 - 浏览器中打开，所有 Tailwind 类正确渲染
 - 离线环境下，页面仍正常显示（本地 CSS 兜底）
+
+**移除原因**：原 PRD 中的 `tailwind-ready` 模式（5.1.3）已移除，因为用户打开静态页面无法查看到效果，用户体验不佳。`tailwind-cdn` 模式已满足需求，用户可通过删除 CDN 标签自行集成。

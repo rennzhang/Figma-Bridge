@@ -2,6 +2,7 @@ import { normalizeComposition } from '../utils/normalize';
 import { compositionToIR } from '../pipeline/ir';
 import { createPreviewAssets, createContentAssets } from '../pipeline/html';
 import type { RenderNodeIR, Rect } from '../pipeline/types';
+import type { ExportMode } from '../types/export-config';
 
 export type AssetType = 'image' | 'svg';
 export type AssetUrlProvider = (id: string, type: AssetType, data?: string) => string;
@@ -9,6 +10,7 @@ export type AssetUrlProvider = (id: string, type: AssetType, data?: string) => s
 export type FigmaToHtmlOptions = {
   assetUrlProvider?: AssetUrlProvider;
   debugEnabled?: boolean;
+  exportMode?: ExportMode;
 };
 
 export async function figmaToHtml(input: { composition: any }, options: FigmaToHtmlOptions = {}) {
@@ -32,6 +34,8 @@ export async function figmaToHtml(input: { composition: any }, options: FigmaToH
     cssRules: ir.cssRules,
     renderUnion: ir.renderUnion,
     debugEnabled: false,
+  }, {
+    mode: options.exportMode || 'local'
   });
 
   const mappedPreview = applyAssetUrlProvider(preview.html, preview.cssText, ir.nodes, options.assetUrlProvider);
