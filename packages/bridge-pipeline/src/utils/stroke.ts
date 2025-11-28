@@ -149,22 +149,33 @@ export function collectStrokeStyle(
         }
       }
       return { css: `border: ${w.t}px ${styleWord} ${strokeData.color};`, boxShadow: [] };
-    } else if (strokeData.align === 'OUTSIDE') {
-      if (hasDash) {
-        const shapeKind = determineSvgShapeKind(node);
-        if (shapeKind) {
-          const host = hostSelector || `[data-layer-id="${node.id}"]`;
-          const selector = `${host}::before`;
-          const radii = node?.style?.radii as RadiiData | undefined;
-          const nodeW = node.width;
-          const nodeH = node.height;
-          const props = generateSvgDashedPseudo(strokeData as StrokeDataSolid, radii, nodeW, nodeH, 'OUTSIDE', shapeKind, effects);
-          collector.addRule(selector, props);
-          return { css: '', boxShadow: [] };
-        }
-      }
-      return { css: `outline: ${w.t}px ${styleWord} ${strokeData.color}; outline-offset: 0;`, boxShadow: [] };
-    }
+	    } else if (strokeData.align === 'OUTSIDE') {
+	      if (hasDash) {
+	        const shapeKind = determineSvgShapeKind(node);
+	        if (shapeKind) {
+	          const host = hostSelector || `[data-layer-id="${node.id}"]`;
+	          const selector = `${host}::before`;
+	          const radii = node?.style?.radii as RadiiData | undefined;
+	          const nodeW = node.width;
+	          const nodeH = node.height;
+	          const props = generateSvgDashedPseudo(
+	            strokeData as StrokeDataSolid,
+	            radii,
+	            nodeW,
+	            nodeH,
+	            'OUTSIDE',
+	            shapeKind,
+	            effects
+	          );
+	          collector.addRule(selector, props);
+	          return { css: '', boxShadow: [] };
+	        }
+	      }
+	      // For uniform, solid OUTSIDE strokes without effects, mimic Figma's outer stroke
+	      // using an outer box-shadow so that border-radius is respected and layout size
+      // remains unchanged.
+	      return { css: '', boxShadow: [`0 0 0 ${w.t}px ${strokeData.color}`] };
+	    }
   }
 
   if (isUniform && strokeData.kind === 'gradient') {
