@@ -214,6 +214,23 @@ let globalSettings = {
   useOnlineFonts: true
 };
 
+let globalExportConfig: any = {
+  mode: 'local',
+  classExtension: 'conservative',
+  units: {
+    default: 'px',
+    remBase: 16,
+    convertInline: false
+  },
+  tailwind: {
+    version: 'v3',
+    preflight: false
+  },
+  layout: {
+    enabled: false
+  }
+};
+
 function ensureOutputDir() {
   try {
     fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
@@ -554,27 +571,106 @@ app.post('/api/settings', (req, res) => {
   }
 });
 
+app.get('/api/export/config', (_req, res) => {
+  res.json(globalExportConfig);
+});
+
+app.post('/api/export/config', (req, res) => {
+  try {
+    const config = req.body || {};
+
+    // 合并配置
+    if (config.mode) globalExportConfig.mode = config.mode;
+    if (config.classExtension) globalExportConfig.classExtension = config.classExtension;
+
+    if (config.units) {
+      globalExportConfig.units = {
+        ...globalExportConfig.units,
+        ...config.units,
+        // convertInline 始终为 false（Epic4 约束）
+        convertInline: false
+      };
+    }
+
+    if (config.tailwind) {
+      globalExportConfig.tailwind = {
+        ...globalExportConfig.tailwind,
+        ...config.tailwind
+      };
+    }
+
+    if (config.layout) {
+      globalExportConfig.layout = {
+        ...globalExportConfig.layout,
+        ...config.layout
+      };
+    }
+
+    logger.info('[export-config] Updated', { config: globalExportConfig });
+    res.json({ success: true, config: globalExportConfig });
+  } catch (e: any) {
+    res.status(400).json({ error: String(e?.message || e) });
+  }
+});
+
 app.post('/api/export/rebuild', async (req, res) => {
   try {
-    const exportConfig = req.body?.exportConfig || null;
+    // 使用请求中的配置或全局配置
+    const exportConfig = req.body?.exportConfig || globalExportConfig;
 
     // 获取缓存的预览数据
     const cached = previewManager.getSnapshot();
-    if (!cached || !cached.ir) {
+    if (!cached || !cached.composition) {
       res.status(400).json({ success: false, error: 'No cached composition available. Please export from Figma first.' });
       return;
     }
 
-    logger.info('[rebuild] Rebuilding output with new config', { exportConfig });
-
-    // 注意: 当前实现简化,仅更新导出配置并重新生成 output
-    // 完整实现需要重新调用 createContentAssets,但当前的缓存结构不完整
-    // 作为临时方案,我们告知用户需要从 Figma 重新导出以应用新配置
-    res.status(501).json({
-      success: false,
-      error: 'Rebuild with new export config is not fully implemented. Please export from Figma plugin to apply new settings.',
-      message: 'This feature will be available in a future release.'
+    logger.info('[rebuild] Rebuilding output with new config', {
+      mode: exportConfig?.mode,
+      units: exportConfig?.units
     });
+
+    // 重新调用 figmaToHtml 生成新的 output
+    const composition = cached.composition;
+    const result = await figmaToHtml({ composition }, {
+      assetUrlProvider: (id, type, data) => {
+        if (type === 'image') return `images/${id}.png`;
+        if (type === 'svg' && data) {
+          const encoded = Buffer.from(data).toString('base64');
+          return `data:image/svg+xml;base64,${encoded}`;
+        }
+        return `svgs/${id}`;
+      },
+      debugEnabled: false,
+      exportConfig: exportConfig
+    });
+
+    // 重新构建字体链接
+    const fc = extractFontsFromComposition(composition);
+    const googleFontsUrl = globalSettings.useOnlineFonts ? fc.getGoogleFontsUrl() : null;
+    const chineseFontsUrls = globalSettings.useOnlineFonts ? fc.getChineseFontsUrls() : [];
+    const headLinks = buildHeadFontLinks(googleFontsUrl, chineseFontsUrls);
+
+    // 获取资产列表
+    const images = Array.isArray(result.assets?.images) ? result.assets.images : [];
+    const svgs = Array.isArray(result.assets?.svgs) ? result.assets.svgs : [];
+    const baseWidth = result.content.baseWidth || cached.baseWidth;
+    const baseHeight = result.content.baseHeight || cached.baseHeight;
+
+    // 重新写入 output
+    writeOutputPackage(
+      result.content.bodyHtml,
+      result.content.cssText,
+      headLinks,
+      images,
+      svgs,
+      baseWidth,
+      baseHeight,
+      exportConfig
+    );
+
+    logger.info('[rebuild] Output rebuilt successfully');
+    res.json({ success: true, message: 'Output rebuilt with new export config' });
   } catch (e: any) {
     logger.error('[rebuild] Failed to rebuild output', { error: e });
     res.status(500).json({ success: false, error: String(e?.message || e) });
@@ -653,7 +749,14 @@ app.get('/api/languages/:code', (req, res) => {
 app.post('/api/composition', async (req, res) => {
   const originalPayload = req.body ?? null;
   const composition = originalPayload?.composition ?? null;
-  const exportConfig = originalPayload?.exportConfig ?? null;
+  // 优先使用请求中的 exportConfig，否则使用服务器端存储的全局配置
+  const exportConfig = originalPayload?.exportConfig ?? globalExportConfig;
+
+  logger.info('[composition] Processing with export config', {
+    mode: exportConfig?.mode,
+    units: exportConfig?.units,
+    fromRequest: !!originalPayload?.exportConfig
+  });
 
   if (!composition) {
     res.status(400).json({ error: 'composition payload missing' });
@@ -725,7 +828,8 @@ app.post('/api/composition', async (req, res) => {
         return `svgs/${id}`;
       },
       debugEnabled: true,
-      exportMode: exportConfig?.mode || 'local'
+      // 传递完整的 exportConfig 而不仅仅是 mode
+      exportConfig: exportConfig
     });
     lastResult = result;
     try {

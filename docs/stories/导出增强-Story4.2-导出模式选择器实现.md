@@ -1,4 +1,4 @@
-# Story 4.2: 导出模式选择器实现
+# Story 4.2: 导出配置选项实现（rem + Tailwind CDN）
 
 ## 基本信息
 
@@ -13,134 +13,107 @@
 
 ## 用户故事
 
-作为前端开发者，我希望在配置面板中选择导出模式（local/tailwind-cdn），并在选择 tailwind-cdn 时看到额外的 Tailwind 配置选项。
+作为前端开发者，我希望在 Preview Settings → Export 中，通过少量、可控的导出配置选项（rem / Tailwind CDN）直接驱动底层 ExportConfig，而不是被场景预设置死在几种固定组合里。
 
 ## 功能描述
 
 ### 需要实现
 
-1. **导出模式选择**
-   - 单选组：local / tailwind-cdn
-   - 默认选中：tailwind-cdn（2025-11-26 变更，原为 local）
-   - **说明**：已移除 tailwind-ready 选项（用户无法直接查看静态页面效果）
-   - **原因**：CDN 模式方便用户直接预览效果，如需集成到项目只需删除 CDN 标签
+1. **rem 导出配置**
+   - ExportConfig 中的单位相关字段：
+     - `units: { default: 'px' | 'rem', remBase: number, convertInline: boolean }`
+   - 行为定义：
+     - 当 UI `Use rem` 关闭时：`units.default = 'px'`
+     - 当 UI `Use rem` 打开时：`units.default = 'rem'`
+     - 当 UI `Rem base (px)` 修改时：更新 `units.remBase`，非法值回退到 16
+   - 永久约束：
+     - `units.convertInline` 在任何情况下都视为 `false`，不再对 inline style 做 px→rem 转换
 
-2. **Tailwind 配置（联动显示）**
-   - 仅在 tailwind-cdn 模式下显示
-   - 版本选择：v3 / v4（单选）
-   - preflight 开关（默认关闭）
-   - CDN URL 输入框（可选，placeholder: "https://cdn.tailwindcss.com"）
+2. **Tailwind CDN 导出配置**
+   - ExportConfig 中的样式相关字段：
+     - `mode: 'local' | 'tailwind-cdn'`
+     - `classExtension: 'conservative' | 'aggressive'`
+     - `tailwind?: { version: 'v3' | 'v4', preflight: boolean, cdnUrl?: string }`
+   - 行为定义：
+     - 当 UI `Use Tailwind CDN` 关闭时：
+       - `mode = 'local'`
+     - 当 UI `Use Tailwind CDN` 打开时：
+       - `mode = 'tailwind-cdn'`
+       - `tailwind.version` 由 `v3` / `v4` 单选控制
+       - `tailwind.preflight = false`
+   - 约束：
+     - UI 不提供任何 `cdnUrl` 编辑入口，`tailwind.cdnUrl` 由内部根据 version 派生
 
-3. **联动逻辑**
-   - 选择 local：隐藏 Tailwind 配置
-   - 选择 tailwind-cdn：显示 Tailwind 配置
+3. **UI 交互到配置状态的更新链路**
+   - 当用户在 Story4.1 中操作 rem / CDN / 响应式开关时：
+     - View 层通过 ViewModel 调用对应的更新函数（例如 `setRemEnabled`、`setRemBase`、`setCdnEnabled`、`setCdnVersion`）；
+     - ViewModel 基于当前 `ExportConfig` 生成新的配置对象；
+     - 将结果写入：
+       - Preview 端本地存储（localStorage `figma-bridge-export-config`）；
+       - 服务端 `/api/export/config` 的 `currentExportConfig`；
+       - 触发 `/api/export/rebuild` 重新生成 preview 和导出包。
+   - 更新逻辑不再依赖 `EXPORT_PRESETS`，而是直接对 ExportConfig 做增量修改。
 
 ## 验收标准
 
-- [x] 两种导出模式正确显示（local / tailwind-cdn）
-- [x] 默认选中 tailwind-cdn 模式（已变更，原为 local，2025-11-26）
-- [x] 切换模式时自动更新 output 输出（已实现通用配置变更触发机制）
-- [ ] 切换到 tailwind-cdn 时显示 Tailwind 配置（暂未实现，仅支持模式选择）
-- [ ] 切换到 local 模式时隐藏 Tailwind 配置
-- [ ] preflight 开关默认关闭
-- [ ] CDN URL 输入框支持自定义
-
-**当前状态**：
-- ✅ 已完成基础模式选择（local / tailwind-cdn）
-- ✅ 默认模式已改为 tailwind-cdn（符合用户需求：CDN 方式方便预览）
-- ✅ 已实现通用的配置变更自动更新机制：
-  - 新增服务端 API `/api/export/rebuild`
-  - UI 端配置变更时自动调用重建 API
-  - 使用缓存的 IR 数据，无需从 Figma 重新导出
-  - 通用设计，支持未来任意配置项的自动更新
-- ⏳ Tailwind 配置面板的联动显示功能待后续实现
+- [ ] `/api/export/config` 中的 `units.default` / `units.remBase` 与 UI rem 区域状态保持一致，非法输入被安全回退
+- [ ] `/api/export/config` 中的 `mode` / `tailwind.version` 与 UI CDN 区域状态保持一致，且只允许 `'local'` / `'tailwind-cdn'` 与 `'v3' | 'v4'` 组合
+- [ ] 任何配置组合下，服务端与 pipeline 中 `units.convertInline` 均为 `false`，inline style 中不会出现 rem 转换
+- [ ] 修改 rem / CDN 配置会触发 `/api/export/rebuild`，Preview 导出结果随之变化
 
 ## 技术实现
 
-### 状态管理
+### 状态管理（示意）
 
 ```typescript
-interface ExportModeState {
-  mode: 'local' | 'tailwind-cdn';  // 移除 tailwind-ready
-  tailwind: {
-    version: 'v3' | 'v4';
-    preflight: boolean;
-    cdnUrl: string;
-  };
+interface ExportConfigViewModel {
+  currentConfig: ExportConfig; // 与服务端 / pipeline 对齐的结构
+}
+
+function setRemEnabled(enabled: boolean) {
+  // 基于 currentConfig 生成新的 units.default
+}
+
+function setRemBase(remBase: number) {
+  // 基于 currentConfig 更新 units.remBase，并做合法性校验
+}
+
+function setCdnEnabled(enabled: boolean) {
+  // 切换 mode: 'local' | 'tailwind-cdn'
+}
+
+function setCdnVersion(version: 'v3' | 'v4') {
+  // 更新 tailwind.version
 }
 ```
 
-### 默认模式变更
-
-- **ui.html** line 207: `mode: 'tailwind-cdn'` (原为 `'local'`)
-- **ui.html** line 191: `checked` 属性移到 tailwind-cdn radio (原在 local radio)
-
-### 自动更新机制
+### 自动更新机制（复用 Epic4 通用设计）
 
 #### 服务端 API (`/api/export/rebuild`)
 
 ```typescript
+// 伪代码：实际实现以 src/index.ts & public/export-config/* 为准
 app.post('/api/export/rebuild', async (req, res) => {
-  const exportConfig = req.body?.exportConfig || null;
-  const cached = previewManager.getSnapshot();
-
-  if (!cached || !cached.ir) {
-    return res.status(400).json({ error: 'No cached composition' });
-  }
-
-  // 使用缓存的 IR 数据重新生成 output
-  const assets = await createContentAssets(
-    cached.ir.nodes,
-    cached.ir.cssRules,
-    cached.ir.fontMeta?.googleFontsUrl,
-    cached.ir.fontMeta?.chineseFontsUrls
-  );
-
-  writeOutputPackage(
-    assets.bodyHtml,
-    assets.cssText,
-    assets.headLinks,
-    cached.ir.assetMeta?.images || [],
-    cached.ir.assetMeta?.svgs || [],
-    exportConfig  // 使用新的配置
-  );
-
-  res.json({ success: true });
+  const overrideConfig = req.body?.exportConfig || null;
+  // mergeAndNormalizeExportConfig(currentExportConfig, overrideConfig)
+  // 基于缓存 composition + 最新 ExportConfig 重建 preview / export
 });
 ```
-
-**关键优势**:
-- 无需从 Figma 重新导出 composition
-- 使用 `PreviewManager` 缓存的 IR 数据
-- 任何配置变更都可触发重建（通用设计）
-
-#### UI 端配置监听
 
 ```javascript
-document.querySelectorAll('input[name="exportMode"]').forEach(radio => {
-  radio.addEventListener('change', async (e) => {
-    exportConfig.mode = e.target.value;
-    saveExportConfig();
-
-    // 自动触发重建
-    await fetch(server + '/api/export/rebuild', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ exportConfig })
-    });
-  });
-});
+// View 层：预设点击事件（示意）
+onPresetClick(presetName) {
+  viewModel.applyPreset(presetName);
+  const exportConfig = viewModel.currentConfig;
+  await saveExportConfig(exportConfig);             // localStorage
+  await post('/api/export/config', { exportConfig });
+  await post('/api/export/rebuild', { exportConfig });
+}
 ```
 
-**扩展性**:未来添加任何新配置项（如 preflight 开关、CDN URL 输入等），都可以复用相同的 `/api/export/rebuild` API 和触发模式。
-
-### 联动逻辑
-
-```typescript
-const showTailwindConfig = mode === 'tailwind-cdn';
-```
+**扩展性**：未来即便增加 Tailwind 版本 / preflight 等高级配置，也应通过“预设 + 少量高级开关”组合，而不是再回到纯字段编辑模式。
 
 ## PRD 追溯
 
-- PRD 章节：5.4.1.1 导出模式
-- 验收标准：AC4 配置面板 - 切换模式时，相关配置项联动显示/隐藏
+- PRD 章节：5.4.1 场景预设驱动的配置面板
+- 验收标准：AC4 配置面板 - 用户通过预设完成配置，而不是直接操作底层参数

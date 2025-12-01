@@ -81,6 +81,7 @@ export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
 
 /**
  * 预设配置
+ * 注意：convertInline 始终为 false（Epic4 约束）
  */
 export const EXPORT_PRESETS = {
   /** 桌面端默认配置 */
@@ -100,7 +101,7 @@ export const EXPORT_PRESETS = {
     units: {
       default: 'rem' as UnitSystem,
       remBase: 16,
-      convertInline: true,
+      convertInline: false, // Epic4: convertInline 始终为 false
     },
   },
   /** React 集成配置 */
@@ -110,7 +111,29 @@ export const EXPORT_PRESETS = {
     units: {
       default: 'rem' as UnitSystem,
       remBase: 16,
-      convertInline: true,
+      convertInline: false, // Epic4: convertInline 始终为 false
     },
   },
 } as const;
+
+/**
+ * 响应式布局配置（实验性）
+ */
+export interface ResponsiveLayoutConfig {
+  /** 是否启用响应式布局 */
+  enabled: boolean;
+  /** 设计稿参考宽度，默认从主 Frame 宽度推断 */
+  referenceWidth?: number;
+  /** 触发 viewport 转换的比例阈值，默认 0.3 */
+  widthThreshold?: number;
+  /** 仅对顶层布局节点生效 */
+  applyTo?: Array<'frame' | 'section' | 'artboard'>;
+}
+
+/**
+ * 扩展导出配置（包含响应式布局）
+ */
+export interface ExtendedExportConfig extends ExportConfig {
+  /** 响应式布局配置（实验性） */
+  layout?: ResponsiveLayoutConfig;
+}

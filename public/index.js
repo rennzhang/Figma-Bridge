@@ -3,6 +3,7 @@ import { updatePropertiesPanel, findNodeByIdInIR } from './properties.js';
 import { fit, updateStrokeScale, updateDebugOverlayVisibility, toggleRenderBounds } from './viewport.js';
 import { attachPreviewInteractions, highlightByLayerId, clearHighlight, selectLayer, clearSelection } from './interactions.js';
 import { applyTheme, initSettings, getCurrentSettings, loadCacheStats } from './settings.js';
+import { initExportConfig, getExportConfig } from './export-config.js';
 import ToolbarManager from './toolbar.js';
 
 const FILE_ICONS = {
@@ -989,6 +990,7 @@ window.toolbarManager = new ToolbarManager();
 window.toolbarManager.init();
 
 initSettings();
+initExportConfig();
 
 document.addEventListener('toolbar-action', (e) => {
   const { action } = e.detail;

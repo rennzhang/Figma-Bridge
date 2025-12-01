@@ -170,6 +170,9 @@
               <div class="nav-item" data-section="preferences">
                 <span data-i18n="settings.preferences">Preferences</span>
               </div>
+              <div class="nav-item" data-section="export">
+                <span data-i18n="settings.export">Export</span>
+              </div>
               <div class="nav-item" data-section="cache">
                 <span data-i18n="settings.cache">Cache</span>
               </div>
@@ -369,6 +372,77 @@
                       </button>
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section" id="exportSection" data-section="export">
+              <h2 data-i18n="settings.export">Export Settings</h2>
+
+              <div class="setting-group">
+                <div class="setting-label" data-i18n="export.remTitle">Size Units (rem)</div>
+                <div class="setting-options">
+                  <button class="setting-option" id="useRemToggle">
+                    <span data-i18n="export.useRem">Use rem</span>
+                    <span class="check">✓</span>
+                  </button>
+                </div>
+                <div class="setting-description" data-i18n="export.remDesc">
+                  Convert px values to rem for responsive design. When enabled, arbitrary values like w-[100px] become w-[6.25rem].
+                </div>
+              </div>
+
+              <div class="setting-group export-rem-options" id="remOptionsGroup" style="display: none;">
+                <div class="setting-label" data-i18n="export.remBase">Rem Base (px)</div>
+                <div class="setting-input-row">
+                  <input type="number" class="setting-input" id="remBaseInput" value="16" min="1" max="100" step="1">
+                  <span class="setting-unit">px</span>
+                </div>
+                <div class="setting-description" data-i18n="export.remBaseDesc">
+                  The base font size for rem calculation. 1rem = this value in px.
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-label" data-i18n="export.tailwindCdn">Tailwind CDN</div>
+                <div class="setting-options">
+                  <button class="setting-option" id="useTailwindCdnToggle">
+                    <span data-i18n="export.useCdn">Use Tailwind CDN</span>
+                    <span class="check">✓</span>
+                  </button>
+                </div>
+                <div class="setting-description" data-i18n="export.tailwindCdnDesc">
+                  Inject Tailwind CDN for smaller bundle size. Local CSS is minimized when enabled.
+                </div>
+              </div>
+
+              <div class="setting-group export-tailwind-options" id="tailwindOptionsGroup" style="display: none;">
+                <div class="setting-label" data-i18n="export.tailwindVersion">Tailwind Version</div>
+                <div class="setting-options">
+                  <button class="setting-option active" data-tw-version="v3">
+                    <span>v3</span>
+                    <span class="check">✓</span>
+                  </button>
+                  <button class="setting-option" data-tw-version="v4">
+                    <span>v4</span>
+                    <span class="check">✓</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-label">
+                  <span data-i18n="export.responsiveLayout">Responsive Layout</span>
+                  <span class="setting-badge" data-i18n="export.experimental">Experimental</span>
+                </div>
+                <div class="setting-options">
+                  <button class="setting-option" id="useResponsiveLayoutToggle">
+                    <span data-i18n="export.enableResponsive">Enable</span>
+                    <span class="check">✓</span>
+                  </button>
+                </div>
+                <div class="setting-description" data-i18n="export.responsiveLayoutDesc">
+                  Apply viewport-based width (vw) to top-level layouts for adaptive design.
                 </div>
               </div>
             </div>
