@@ -1,10 +1,10 @@
 /*
  Compare two images and generate a diff visualization.
- Usage: npm run diff-images -- <image1> <image2> [--output <diff.png>]
+ Usage: pnpm --filter bridge-server diff-images -- <image1> <image2> [--output <diff.png>]
  
  Example:
-   npm run diff-images -- debug/logs/figma-render.png debug/logs/html-render.png
-   npm run diff-images -- debug/logs/figma-render.png debug/logs/html-render.png --output debug/logs/diff.png
+   pnpm --filter bridge-server diff-images -- debug/logs/figma-render.png debug/logs/html-render.png
+   pnpm --filter bridge-server diff-images -- debug/logs/figma-render.png debug/logs/html-render.png --output debug/logs/diff.png
 */
 
 import fs from 'fs';
@@ -12,6 +12,7 @@ import path from 'path';
 // @ts-ignore - pngjs has no types
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
+import { workspaceRoot } from '../utils/paths';
 
 type Args = {
   image1: string | null;
@@ -46,7 +47,7 @@ function parseArgs(argv: string[]): Args {
 }
 
 function resolvePath(filePath: string): string {
-  return path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+  return path.isAbsolute(filePath) ? filePath : path.join(workspaceRoot, filePath);
 }
 
 function loadPng(filePath: string): PNG {
@@ -82,11 +83,11 @@ async function main() {
   const args = parseArgs(process.argv);
 
   if (!args.image1 || !args.image2) {
-    console.error('Usage: npm run diff-images -- <image1> <image2> [--output <diff.png>]');
+    console.error('Usage: pnpm --filter bridge-server diff-images -- <image1> <image2> [--output <diff.png>]');
     console.error('');
     console.error('Example:');
-    console.error('  npm run diff-images -- debug/logs/figma-render.png debug/logs/html-render.png');
-    console.error('  npm run diff-images -- img1.png img2.png --output diff.png');
+    console.error('  pnpm --filter bridge-server diff-images -- debug/logs/figma-render.png debug/logs/html-render.png');
+    console.error('  pnpm --filter bridge-server diff-images -- img1.png img2.png --output diff.png');
     process.exit(1);
   }
 

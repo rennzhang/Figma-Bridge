@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { resolveFromWorkspace } from './utils/paths';
 
-export const SVG_DIR = path.join(process.cwd(), 'temp', 'svgs');
+export const SVG_DIR = resolveFromWorkspace('temp', 'svgs');
 
 export function ensureSvgDir(): void {
   try {
@@ -79,4 +80,3 @@ export function processBatch(items: Array<{ id: string; data: string }>): { save
   }
   return { saved, failed };
 }
-

@@ -1,9 +1,10 @@
 import path from 'path';
 import fs from 'fs';
+import { resolveFromWorkspace } from './utils/paths';
 
 export type ImageItem = { id: string; data: string };
 
-export const UPLOAD_DIR = path.join(process.cwd(), 'temp', 'images');
+export const UPLOAD_DIR = resolveFromWorkspace('temp', 'images');
 
 export function ensureUploadsDir(): void {
   try {

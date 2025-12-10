@@ -1,6 +1,6 @@
 /*
  Generate IR and HTML from a composition JSON using the same renderer as the server.
- Usage: npm run render-ir -- <json-path>
+ Usage: pnpm --filter bridge-server render-ir -- <json-path>
 */
 
 import fs from 'fs';
@@ -8,6 +8,7 @@ import path from 'path';
 import { figmaToHtml } from 'figma-html-bridge';
 import { warmupChineseFontsMapping } from '../utils/fonts';
 import { createAssetUrlProvider } from '../utils/assets';
+import { resolveFromWorkspace, workspaceRoot } from '../utils/paths';
 
 type AnyObj = Record<string, any>;
 
@@ -21,7 +22,7 @@ function parseArgs(argv: string[]): { file: string | null } {
 }
 
 function readJson(filePath: string): AnyObj {
-  const full = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+  const full = path.isAbsolute(filePath) ? filePath : path.join(workspaceRoot, filePath);
   const raw = fs.readFileSync(full, 'utf8');
   return JSON.parse(raw);
 }
@@ -52,7 +53,7 @@ function writeHtml(file: string, html: string) {
 async function main() {
   const { file } = parseArgs(process.argv);
   if (!file) {
-    console.error('Usage: npm run render-ir -- <json-path>');
+    console.error('Usage: pnpm --filter bridge-server render-ir -- <json-path>');
     process.exit(1);
   }
   const payload = readJson(file);
@@ -67,7 +68,7 @@ async function main() {
     await warmupChineseFontsMapping();
   } catch {}
 
-  const dir = path.join(process.cwd(), 'debug', 'logs');
+  const dir = resolveFromWorkspace('debug', 'logs');
   ensureCleanDir(dir);
   const p1 = path.join(dir, `01_figma_raw.json`);
   const p3 = path.join(dir, `03_render.html`);

@@ -6,7 +6,7 @@
  Optional meta.json: { thresholdPercent?: number, maxSizeDeltaPercent?: number, notes?: string }
 
  Usage:
-  npm run test-fixtures -- [--fixtures fixtures/figma] [--pattern name-substring] [--threshold 2.5] [--size-tolerance-percent 2.5] [--server http://localhost:7788] [--timeout-ms 15000]
+  pnpm --filter bridge-server test-fixtures -- [--fixtures fixtures/figma] [--pattern name-substring] [--threshold 2.5] [--size-tolerance-percent 2.5] [--server http://localhost:7788] [--timeout-ms 15000]
 
  Preconditions:
    - Backend running with BRIDGE_DEBUG=1 (so html-render.png is written)
@@ -20,6 +20,7 @@ import https from 'https';
 // @ts-ignore - pngjs has no types
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
+import { resolveFromWorkspace, workspaceRoot } from '../utils/paths';
 
 type AnyObj = Record<string, any>;
 
@@ -92,7 +93,7 @@ function parseArgs(argv: string[]): CliArgs {
 }
 
 function readJson(filePath: string): AnyObj {
-  const full = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+  const full = path.isAbsolute(filePath) ? filePath : path.join(workspaceRoot, filePath);
   const raw = fs.readFileSync(full, 'utf8');
   return JSON.parse(raw);
 }
@@ -154,7 +155,7 @@ function ensureDir(dir: string) {
 }
 
 function listFixtureDirs(root: string): string[] {
-  const full = path.isAbsolute(root) ? root : path.join(process.cwd(), root);
+  const full = path.isAbsolute(root) ? root : path.join(workspaceRoot, root);
   if (!fs.existsSync(full)) return [];
   return fs.readdirSync(full)
     .map((name) => path.join(full, name))
@@ -176,7 +177,7 @@ function loadFixture(dir: string): FixtureCase | null {
 }
 
 async function waitForScreenshotSince(sinceMs: number, timeoutMs: number): Promise<string | null> {
-  const debugDir = path.join(process.cwd(), 'debug', 'logs');
+  const debugDir = resolveFromWorkspace('debug', 'logs');
   const target = path.join(debugDir, 'html-render.png');
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -289,7 +290,7 @@ async function runCase(f: FixtureCase, args: CliArgs, outRoot: string): Promise<
   const htmlOut = path.join(outDir, 'html.png');
   fs.copyFileSync(shotPath, htmlOut);
 
-  const sessionSrc = path.join(process.cwd(), 'debug', 'logs');
+  const sessionSrc = resolveFromWorkspace('debug', 'logs');
   const sessionDst = path.join(outDir, 'session');
   copyDir(sessionSrc, sessionDst);
 
@@ -314,9 +315,9 @@ async function runCase(f: FixtureCase, args: CliArgs, outRoot: string): Promise<
 
 async function main() {
   const args = parseArgs(process.argv);
-  const fixturesRoot = path.isAbsolute(args.fixtures) ? args.fixtures : path.join(process.cwd(), args.fixtures);
+  const fixturesRoot = path.isAbsolute(args.fixtures) ? args.fixtures : path.join(workspaceRoot, args.fixtures);
   const fixtureType = path.basename(args.fixtures);
-  const outRoot = path.join(process.cwd(), 'debug', 'fixtures', fixtureType);
+  const outRoot = resolveFromWorkspace('debug', 'fixtures', fixtureType);
   ensureDir(outRoot);
 
   const dirs = listFixtureDirs(fixturesRoot).filter((d) => args.pattern ? path.basename(d).includes(args.pattern!) : true);

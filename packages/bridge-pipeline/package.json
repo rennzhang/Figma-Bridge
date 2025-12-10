@@ -1,6 +1,7 @@
 {
   "name": "figma-html-bridge",
   "version": "0.2.0",
+  "private": true,
   "description": "Convert Figma designs to HTML/CSS via intermediate representation",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -39,6 +40,7 @@
     "css-to-tailwindcss": "^1.0.5"
   },
   "devDependencies": {
-    "@types/cheerio": "^0.22.35"
+    "@types/cheerio": "^0.22.35",
+    "typescript": "^5.4.2"
   }
 }

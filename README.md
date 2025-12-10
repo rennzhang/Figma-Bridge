@@ -7,7 +7,7 @@ English | [简体中文](README-zh.md)
 
 Transform Figma designs into LLM-friendly HTML/CSS, empowering non-technical users to achieve high-fidelity design implementation with AI assistance.
 
-![Showcase](https://github.com/kingkongshot/Figma-Bridge/blob/main/public/images/showcase.png?raw=true)
+![Showcase](https://github.com/kingkongshot/Figma-Bridge/blob/main/apps/bridge-server/public/images/showcase.png?raw=true)
 
 ## What is Figma Bridge?
 
@@ -43,14 +43,14 @@ git clone https://github.com/kingkongshot/Figma-Bridge.git
 cd Figma-Bridge
 
 # Install dependencies
-npm install
+pnpm install
 ```
 
 ### Development
 
 ```bash
 # Start the development server
-npm run dev
+pnpm dev
 ```
 
 The server will start at `http://localhost:7788`. Open this URL in your browser to access the preview interface.
@@ -60,11 +60,11 @@ The server will start at `http://localhost:7788`. Open this URL in your browser 
 1. Open a canvas in Figma
 2. Right-click on a blank area
 3. Select plugins → development → import plugin from manifest
-4. Select the manifest.json file from the project root directory to complete the import
+4. Select the `apps/figma-plugin/manifest.json` file to complete the import
 5. Then select Brige from the same menu to open the plugin
 6. Click on any component to see the preview in your browser
 
-![Figma Plugin Usage](https://github.com/kingkongshot/Figma-Bridge/blob/main/public/images/instruction1.png?raw=true)
+![Figma Plugin Usage](https://github.com/kingkongshot/Figma-Bridge/blob/main/apps/bridge-server/public/images/instruction1.png?raw=true)
 
 ### Viewing Output
 
@@ -74,14 +74,19 @@ The generated HTML/CSS files are automatically saved to the `output/` directory 
 
 ```
 Figma-Bridge/
-├── packages/bridge-pipeline/  # Standalone conversion pipeline package
-├── src/                       # Server-side code and CLI tools
-├── public/                    # Browser preview interface
-├── code.js                    # Figma plugin logic
-├── ui.html                    # Figma plugin UI
+├── pnpm-workspace.yaml        # Workspace config
+├── package.json               # Root scripts for the monorepo
+├── apps/
+│   ├── bridge-server/         # HTTP server, CLI, preview (src + public)
+│   └── figma-plugin/          # Figma plugin manifest + UI/logic
+├── packages/
+│   └── bridge-pipeline/       # Core conversion pipeline (figma-html-bridge)
 ├── debug/                     # Debug output (when BRIDGE_DEBUG=1)
 ├── output/                    # Generated HTML/CSS
-└── docs/                      # Architecture documentation
+├── docs/                      # Architecture documentation
+├── fixtures/
+├── locales/
+└── temp/
 ```
 
 ## License

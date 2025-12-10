@@ -7,7 +7,7 @@
 
 将 Figma 设计稿解析为 LLM 友好的 HTML/CSS，让 AI 帮助非技术人员实现设计高保真还原。
 
-![Showcase](https://github.com/kingkongshot/Figma-Bridge/blob/main/public/images/showcase.png?raw=true)
+![Showcase](https://github.com/kingkongshot/Figma-Bridge/blob/main/apps/bridge-server/public/images/showcase.png?raw=true)
 
 ## 这是什么？
 
@@ -44,14 +44,14 @@ git clone https://github.com/kingkongshot/Figma-Bridge.git
 cd Figma-Bridge
 
 # 安装依赖
-npm install
+pnpm install
 ```
 
 ### 开发
 
 ```bash
 # 启动开发服务器
-npm run dev
+pnpm dev
 ```
 
 服务器将在 `http://localhost:7788` 启动。在浏览器中打开此 URL 以访问预览界面。
@@ -61,11 +61,11 @@ npm run dev
 1. 在 Figma 中打开一个画布
 2. 空白处点击右键
 3. 选择 plugins → development → import plugin from manifest
-4. 然后选择本项目根目录的 manifest.json 文件即可完成导入
+4. 选择 `apps/figma-plugin/manifest.json` 完成导入
 5. 然后在同级菜单选择 Brige 打开插件
 6. 点击任意组件即可在浏览器中看到预览
 
-![Figma Plugin Usage](https://github.com/kingkongshot/Figma-Bridge/blob/main/public/images/instruction1.png?raw=true)
+![Figma Plugin Usage](https://github.com/kingkongshot/Figma-Bridge/blob/main/apps/bridge-server/public/images/instruction1.png?raw=true)
 
 ### 查看输出
 
@@ -75,14 +75,19 @@ npm run dev
 
 ```
 Figma-Bridge/
-├── packages/bridge-pipeline/  # 独立的转换流水线包
-├── src/                       # 服务端代码和 CLI 工具
-├── public/                    # 浏览器预览界面
-├── code.js                    # Figma 插件逻辑
-├── ui.html                    # Figma 插件 UI
+├── pnpm-workspace.yaml        # workspace 配置
+├── package.json               # 根脚本（monorepo 控制塔）
+├── apps/
+│   ├── bridge-server/         # HTTP 服务、CLI、预览（src + public）
+│   └── figma-plugin/          # Figma 插件 manifest + UI/逻辑
+├── packages/
+│   └── bridge-pipeline/       # 核心转换流水线（figma-html-bridge）
 ├── debug/                     # 调试输出（BRIDGE_DEBUG=1 时）
 ├── output/                    # 生成的 HTML/CSS
-└── docs/                      # 架构文档
+├── docs/                      # 架构文档
+├── fixtures/
+├── locales/
+└── temp/
 ```
 
 ## 开源协议

@@ -12,11 +12,12 @@ import { warmupChineseFontsMapping, extractFontsFromComposition } from './utils/
 import { getCacheStats, clearCache } from './cacheService';
 import { createLogger, listLogFiles, readTail } from './utils/logger';
 import { formatCss, formatHtml } from './utils/format';
+import { resolveFromApp, resolveFromWorkspace } from './utils/paths';
 
 const logger = createLogger('main');
 
 function loadEnvFile() {
-  const envPath = path.join(process.cwd(), '.env');
+  const envPath = resolveFromWorkspace('.env');
   if (!fs.existsSync(envPath)) return;
   try {
     const contents = fs.readFileSync(envPath, 'utf8');
@@ -73,8 +74,15 @@ app.use((req, res, next) => {
 });
 
 const DEBUG_ENABLED = ['1', 'true', 'yes'].includes(String(process.env.BRIDGE_DEBUG || '').toLowerCase());
-const DEBUG_ROOT = path.join(process.cwd(), 'debug');
+const DEBUG_ROOT = resolveFromWorkspace('debug');
 const DEBUG_LATEST = path.join(DEBUG_ROOT, 'logs');
+const OUTPUT_DIR = resolveFromWorkspace('output');
+const SVGS_DIR = resolveFromWorkspace('temp', 'svgs');
+const PREVIEW_ASSETS_DIR = resolveFromWorkspace('temp', 'preview');
+const LOCALES_DIR = resolveFromWorkspace('locales');
+const IMAGES_ROOT = resolveFromWorkspace('temp', 'images');
+const FIXTURES_ROOT = resolveFromWorkspace('fixtures');
+const PUBLIC_DIR = resolveFromApp('public');
 
 type PreviewData = {
   composition: any;
@@ -205,10 +213,6 @@ function writeDebugDataUrl(name: string, dataUrl: string) {
     writeDebugBinary(`${name}.${ext}`, buf);
   } catch { }
 }
-
-const OUTPUT_DIR = path.join(process.cwd(), 'output');
-const SVGS_DIR = path.join(process.cwd(), 'temp', 'svgs');
-const PREVIEW_ASSETS_DIR = path.join(process.cwd(), 'temp', 'preview');
 
 let globalSettings = {
   useOnlineFonts: true
@@ -697,18 +701,17 @@ app.post('/api/cache/clear', (_req, res) => {
 
 app.get('/api/languages', (_req, res) => {
   try {
-    const localesDir = path.join(process.cwd(), 'locales');
-    if (!fs.existsSync(localesDir)) {
+    if (!fs.existsSync(LOCALES_DIR)) {
       return res.json([]);
     }
 
-    const files = fs.readdirSync(localesDir);
+    const files = fs.readdirSync(LOCALES_DIR);
     const languages = [];
 
     for (const file of files) {
       if (file.endsWith('.json')) {
         try {
-          const filePath = path.join(localesDir, file);
+          const filePath = path.join(LOCALES_DIR, file);
           const content = fs.readFileSync(filePath, 'utf8');
           const lang = JSON.parse(content);
           if (lang.code && lang.name) {
@@ -731,8 +734,7 @@ app.get('/api/languages/:code', (req, res) => {
       return res.status(400).json({ error: 'Invalid language code' });
     }
 
-    const localesDir = path.join(process.cwd(), 'locales');
-    const filePath = path.join(localesDir, `${code}.json`);
+    const filePath = path.join(LOCALES_DIR, `${code}.json`);
 
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: 'Language not found' });
@@ -956,14 +958,13 @@ app.post('/api/debug/snapshot', (req, res) => {
 
 app.get('/api/files', (_req, res) => {
   try {
-    const outputDir = path.join(process.cwd(), 'output');
-    if (!fs.existsSync(outputDir)) {
+    if (!fs.existsSync(OUTPUT_DIR)) {
       return res.json([]);
     }
 
     const files: any[] = [];
 
-    const entries = fs.readdirSync(outputDir, { withFileTypes: true });
+    const entries = fs.readdirSync(OUTPUT_DIR, { withFileTypes: true });
 
     for (const entry of entries) {
       if (entry.isFile()) {
@@ -987,8 +988,7 @@ app.get('/api/files', (_req, res) => {
 app.get('/api/files/:filename', (req, res) => {
   try {
     const filename = path.basename(req.params.filename);
-    const outputDir = path.join(process.cwd(), 'output');
-    const filePath = path.join(outputDir, filename);
+    const filePath = path.join(OUTPUT_DIR, filename);
 
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: 'File not found' });
@@ -1009,8 +1009,7 @@ app.post('/api/open-directory', (req, res) => {
     }
 
     const filename = path.basename(requestPath);
-    const outputDir = path.join(process.cwd(), 'output');
-    const fullPath = path.join(outputDir, filename);
+    const fullPath = path.join(OUTPUT_DIR, filename);
 
     if (!fs.existsSync(fullPath)) {
       return res.status(404).json({ error: 'File not found' });
@@ -1024,7 +1023,7 @@ app.post('/api/open-directory', (req, res) => {
     } else if (platform === 'win32') {
       command = `explorer /select,"${fullPath.replace(/\//g, '\\')}"`;
     } else {
-      command = `xdg-open "${outputDir}"`;
+      command = `xdg-open "${OUTPUT_DIR}"`;
     }
 
     exec(command, (error) => {
@@ -1041,16 +1040,15 @@ app.post('/api/open-directory', (req, res) => {
 
 app.get('/api/languages', (_req, res) => {
   try {
-    const dir = path.join(process.cwd(), 'locales');
-    if (!fs.existsSync(dir)) {
+    if (!fs.existsSync(LOCALES_DIR)) {
       return res.json([]);
     }
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    const entries = fs.readdirSync(LOCALES_DIR, { withFileTypes: true });
     const langs = entries
       .filter(e => e.isFile() && e.name.endsWith('.json'))
       .map(e => {
         try {
-          const full = path.join(dir, e.name);
+          const full = path.join(LOCALES_DIR, e.name);
           const raw = fs.readFileSync(full, 'utf8');
           const obj = JSON.parse(raw);
           const code = (obj && obj.code) || e.name.replace(/\.json$/, '');
@@ -1068,9 +1066,8 @@ app.get('/api/languages', (_req, res) => {
 
 app.get('/api/languages/:code', (req, res) => {
   try {
-    const dir = path.join(process.cwd(), 'locales');
     const code = String(req.params.code || '').toLowerCase();
-    const file = path.join(dir, `${code}.json`);
+    const file = path.join(LOCALES_DIR, `${code}.json`);
     if (!fs.existsSync(file)) {
       return res.status(404).json({ error: 'Language not found' });
     }
@@ -1126,19 +1123,15 @@ app.post('/api/dsl/composition', async (req, res) => {
   }
 });
 
-const publicDir = path.join(process.cwd(), 'public');
 app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), display-capture=(), clipboard-write=(self)');
   next();
 });
-const imagesRoot = path.join(process.cwd(), 'temp', 'images');
-app.use('/images', express.static(imagesRoot));
-const svgsRoot = path.join(process.cwd(), 'temp', 'svgs');
-app.use('/svgs', express.static(svgsRoot));
+app.use('/images', express.static(IMAGES_ROOT));
+app.use('/svgs', express.static(SVGS_DIR));
 app.use('/preview', express.static(PREVIEW_ASSETS_DIR));
-const fixturesRoot = path.join(process.cwd(), 'fixtures');
-app.use('/fixtures', express.static(fixturesRoot));
-app.use('/', express.static(publicDir, { extensions: ['html'] }));
+app.use('/fixtures', express.static(FIXTURES_ROOT));
+app.use('/', express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
 warmupChineseFontsMapping().finally(() => {
   app.listen(PORT, () => {

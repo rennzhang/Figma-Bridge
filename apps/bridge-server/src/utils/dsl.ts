@@ -1,5 +1,6 @@
 import path from 'path';
 import fs from 'fs';
+import { resolveFromWorkspace } from './paths';
 
 /**
  * DSL entry metadata - single source of truth
@@ -12,7 +13,7 @@ export interface DslEntry {
   basePath: string;       // for dslToComposition (same as dirPath)
 }
 
-const DSL_ROOT = path.join(process.cwd(), 'fixtures', 'dsl');
+const DSL_ROOT = resolveFromWorkspace('fixtures', 'dsl');
 
 /**
  * Load DSL entry by name - eliminates all endsWith('.html') branches

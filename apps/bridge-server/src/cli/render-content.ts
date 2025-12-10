@@ -1,6 +1,6 @@
 /*
  Export content assets (for front-end integration) from a composition JSON.
- Usage: npm run render-content -- <json-path>
+ Usage: pnpm --filter bridge-server render-content -- <json-path>
 */
 
 import fs from 'fs';
@@ -8,6 +8,7 @@ import path from 'path';
 import { figmaToHtml } from 'figma-html-bridge';
 import { warmupChineseFontsMapping } from '../utils/fonts';
 import { createAssetUrlProvider } from '../utils/assets';
+import { resolveFromWorkspace, workspaceRoot } from '../utils/paths';
 
 type AnyObj = Record<string, any>;
 
@@ -21,7 +22,7 @@ function parseArgs(argv: string[]): { file: string | null } {
 }
 
 function readJson(filePath: string): AnyObj {
-  const full = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+  const full = path.isAbsolute(filePath) ? filePath : path.join(workspaceRoot, filePath);
   const raw = fs.readFileSync(full, 'utf8');
   return JSON.parse(raw);
 }
@@ -48,7 +49,7 @@ function write(file: string, text: string) {
 async function main() {
   const { file } = parseArgs(process.argv);
   if (!file) {
-    console.error('Usage: npm run render-content -- <json-path>');
+    console.error('Usage: pnpm --filter bridge-server render-content -- <json-path>');
     process.exit(1);
   }
   const payload = readJson(file);
@@ -65,7 +66,7 @@ async function main() {
     assetUrlProvider: createAssetUrlProvider(false),
     debugEnabled: false
   });
-  const outDir = path.join(process.cwd(), 'debug', 'logs', 'content');
+  const outDir = resolveFromWorkspace('debug', 'logs', 'content');
   ensureCleanDir(outDir);
 
   const bodyPath = path.join(outDir, 'body.html');

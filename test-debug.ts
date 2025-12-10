@@ -1,5 +1,5 @@
 // 调试：排查为什么基础样式没有转换
-import { cssToTailwindClasses } from './src/utils/tailwind-mapper';
+import { cssToTailwindClasses } from './packages/bridge-pipeline/src/utils/tailwind-mapper';
 
 async function debug() {
   // 模拟实际 output 中的样式

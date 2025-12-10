@@ -1,13 +1,14 @@
 /*
  Minimal CLI to post a composition JSON to the running backend,
  so the server generates latest HTML and debug artifacts.
- Usage: npm run render-json -- <json-path> [--server http://localhost:7788]
+ Usage: pnpm --filter bridge-server render-json -- <json-path> [--server http://localhost:7788]
 */
 
 import fs from 'fs';
 import path from 'path';
 import http from 'http';
 import https from 'https';
+import { workspaceRoot } from '../utils/paths';
 
 type AnyObj = Record<string, any>;
 
@@ -33,7 +34,7 @@ function parseArgs(argv: string[]): { file: string | null; server: string } {
 }
 
 function readJson(filePath: string): AnyObj {
-  const full = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+  const full = path.isAbsolute(filePath) ? filePath : path.join(workspaceRoot, filePath);
   const raw = fs.readFileSync(full, 'utf8');
   return JSON.parse(raw);
 }
@@ -93,7 +94,7 @@ function httpPostJson(urlStr: string, json: AnyObj): Promise<{ status: number; b
 async function main() {
   const { file, server } = parseArgs(process.argv);
   if (!file) {
-    console.error('Usage: npm run render-json -- <json-path> [--server http://localhost:7788]');
+    console.error('Usage: pnpm --filter bridge-server render-json -- <json-path> [--server http://localhost:7788]');
     process.exit(1);
   }
 
@@ -106,7 +107,7 @@ async function main() {
 
   const health = await httpGet(server.replace(/\/$/, '') + '/health').catch(() => null);
   if (!health || health.status !== 200) {
-    console.error(`Backend not reachable at ${server}. Start it via: npm run dev`);
+    console.error(`Backend not reachable at ${server}. Start it via: pnpm dev`);
     process.exit(1);
   }
 

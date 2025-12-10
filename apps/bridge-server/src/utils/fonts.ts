@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { FontCollector as BaseFontCollector, extractFontsFromComposition as baseExtractFontsFromComposition } from 'figma-html-bridge';
+import { resolveFromWorkspace } from './paths';
 
 const CHINESE_FONTS_INDEX_URL = 'https://raw.githubusercontent.com/KonghaYao/chinese-free-web-font-storage/branch/index.json';
 
@@ -10,7 +11,7 @@ const CDN_PROVIDERS = [
   'https://chinese-font.netlify.app/'
 ];
 
-const CACHE_FILE = path.join(process.cwd(), 'temp', 'chinese-fonts-mapping.json');
+const CACHE_FILE = resolveFromWorkspace('temp', 'chinese-fonts-mapping.json');
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type FontMappingState =
