@@ -35,10 +35,10 @@
   "author": "kingkongshot",
   "license": "MIT",
   "dependencies": {
-    "cheerio": "^1.1.2"
+    "cheerio": "^1.1.2",
+    "css-to-tailwindcss": "^1.0.5"
   },
   "devDependencies": {
     "@types/cheerio": "^0.22.35"
   }
 }
-
