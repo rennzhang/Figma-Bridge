@@ -50,11 +50,17 @@ pnpm install
 ### 开发
 
 ```bash
-# 启动开发服务器
+# 启动 API + React 预览，并自动打开浏览器（Vite 默认 5173，若被占用自动换端口）
 pnpm dev
+
+# 仅启动 API（原行为）
+pnpm dev:api
+
+# React 预览单独调试（自动打开）
+pnpm dev:ui
 ```
 
-服务器将在 `http://localhost:7788` 启动。在浏览器中打开此 URL 以访问预览界面。
+API 仍在 `http://localhost:7788`，React 预览在 Vite 端口（默认 5173）。若已构建新的 React 版预览（`pnpm --filter preview-ui build`）且设置 `BRIDGE_UI_MODE=react`，7788 上会直接提供 React 界面；旧版页面可在 `/legacy` 访问。
 
 ### 使用 Figma 插件
 

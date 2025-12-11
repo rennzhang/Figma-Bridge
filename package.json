@@ -3,8 +3,11 @@
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "scripts": {
-    "dev": "pnpm --filter bridge-server dev",
+    "dev": "pnpm --parallel --filter bridge-server --filter preview-ui dev:open",
+    "dev:api": "pnpm --filter bridge-server dev",
     "dev:full": "pnpm --filter bridge-server dev:full",
+    "dev:ui": "pnpm --filter preview-ui dev:open",
+    "dev:stack": "pnpm --parallel --filter bridge-server --filter preview-ui dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test"

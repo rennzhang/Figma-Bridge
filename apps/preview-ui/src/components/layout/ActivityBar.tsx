@@ -1,0 +1,93 @@
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { Layers, Code2, Settings, SplitSquareHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useNavigate, useLocation } from "react-router-dom";
+
+interface ActivityBarProps {
+  onToggleSidebar?: () => void;
+  isSidebarCollapsed?: boolean;
+}
+
+export function ActivityBar({
+  onToggleSidebar,
+  isSidebarCollapsed,
+}: ActivityBarProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const currentView = location.pathname.split("/")[1] || "layers";
+
+  const handleItemClick = (itemId: string) => {
+    if (currentView === itemId) {
+      // If clicking the current view, toggle the sidebar
+      onToggleSidebar?.();
+    } else {
+      // If switching views, navigate and ensure sidebar is open if it was collapsed
+      navigate(`/${itemId}`);
+      if (isSidebarCollapsed) {
+        onToggleSidebar?.();
+      }
+    }
+  };
+
+  const items = [
+    { id: "layers", icon: Layers, label: t("translations.sidebar.layers") },
+    {
+      id: "html-preview",
+      icon: Code2,
+      label: t("translations.sidebar.files"),
+    },
+    {
+      id: "dsl",
+      icon: SplitSquareHorizontal,
+      label: t("translations.sidebar.dsl"),
+    },
+    {
+      id: "settings",
+      icon: Settings,
+      label: t("translations.sidebar.settings"),
+    },
+  ];
+
+  return (
+    <div className="flex w-12 flex-col items-center border-r bg-muted/40 py-4">
+      <div className="mb-4">
+        <img src="/images/logo.png" alt="Logo" className="h-8 w-8" />
+      </div>
+      <TooltipProvider>
+        <div className="flex flex-col gap-4">
+          {items.map((item) => (
+            <Tooltip key={item.id} delayDuration={0}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    "h-9 w-9 rounded-lg",
+                    currentView === item.id &&
+                      "bg-primary text-primary-foreground hover:bg-primary/90"
+                  )}
+                  onClick={() => handleItemClick(item.id)}
+                >
+                  <item.icon className="h-5 w-5" />
+                  <span className="sr-only">{item.label}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right" className="flex items-center gap-4">
+                {item.label}
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+      </TooltipProvider>
+    </div>
+  );
+}

@@ -49,11 +49,17 @@ pnpm install
 ### Development
 
 ```bash
-# Start the development server
+# Start API + React preview together and auto-open browser (Vite defaults to 5173, will pick another if busy)
 pnpm dev
+
+# API only (previous behavior)
+pnpm dev:api
+
+# React preview only (auto-open)
+pnpm dev:ui
 ```
 
-The server will start at `http://localhost:7788`. Open this URL in your browser to access the preview interface.
+API stays on `http://localhost:7788`; React preview runs on the Vite port (default 5173). If you build the new React preview (`pnpm --filter preview-ui build`) and set `BRIDGE_UI_MODE=react`, port 7788 will serve the React UI; the legacy page remains at `/legacy`.
 
 ### Using the Figma Plugin
 

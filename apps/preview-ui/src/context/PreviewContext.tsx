@@ -1,0 +1,123 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+
+interface PreviewState {
+  html: string | null;
+  compareHtml: string | null;
+  debugHtml: string | null;
+  debugCss: string | null;
+  baseWidth: number;
+  baseHeight: number;
+  composition: any;
+  ir: any;
+}
+
+interface PreviewContextType {
+  state: PreviewState;
+  connected: boolean;
+  error: string | null;
+  selectedLayerId: string | null;
+  setSelectedLayerId: (id: string | null) => void;
+  updateState: (newState: Partial<PreviewState>) => void;
+}
+
+const PreviewContext = createContext<PreviewContextType | null>(null);
+
+export function PreviewProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<PreviewState>({
+    html: null,
+    compareHtml: null,
+    debugHtml: null,
+    debugCss: null,
+    baseWidth: 0,
+    baseHeight: 0,
+    composition: null,
+    ir: null,
+  });
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let es: EventSource | null = null;
+
+    function connect() {
+      try {
+        es = new EventSource("http://localhost:7788/events");
+
+        es.onopen = () => {
+          setConnected(true);
+          setError(null);
+        };
+
+        es.onerror = () => {
+          setConnected(false);
+          setError("Connection lost. Reconnecting...");
+        };
+
+        es.addEventListener("ready", (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            // Map "latestX" keys to "x"
+            const mapped: any = {};
+            Object.keys(data).forEach((key) => {
+              if (key.startsWith("latest")) {
+                const newKey = key.replace("latest", "");
+                mapped[newKey.charAt(0).toLowerCase() + newKey.slice(1)] =
+                  data[key];
+              } else {
+                mapped[key] = data[key];
+              }
+            });
+            setState((prev) => ({ ...prev, ...mapped }));
+          } catch (err) {
+            console.error("Failed to parse ready event", err);
+          }
+        });
+
+        es.addEventListener("composition", (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            setState((prev) => ({ ...prev, ...data }));
+          } catch (err) {
+            console.error("Failed to parse composition event", err);
+          }
+        });
+      } catch (err) {
+        setError("Failed to connect to bridge server");
+      }
+    }
+
+    connect();
+
+    return () => {
+      if (es) es.close();
+    };
+  }, []);
+
+  const updateState = (newState: Partial<PreviewState>) => {
+    setState((prev) => ({ ...prev, ...newState }));
+  };
+
+  return (
+    <PreviewContext.Provider
+      value={{
+        state,
+        connected,
+        error,
+        selectedLayerId,
+        setSelectedLayerId,
+        updateState,
+      }}
+    >
+      {children}
+    </PreviewContext.Provider>
+  );
+}
+
+export function usePreview() {
+  const context = useContext(PreviewContext);
+  if (!context) {
+    throw new Error("usePreview must be used within a PreviewProvider");
+  }
+  return context;
+}
