@@ -144,43 +144,113 @@ export function DslContent({ selectedFile }: DslContentProps) {
               <div className="px-2 py-1 text-xs font-medium text-muted-foreground border-b text-center">
                 {t("translations.dsl.directRender")}
               </div>
-              <iframe
-                className="flex-1 w-full border-none"
-                srcDoc={directHtml || ""}
-                title="Direct Render"
-              />
+              <div className="flex-1 overflow-auto flex items-center justify-center bg-gray-100/50 dark:bg-gray-900/50 p-8">
+                <div
+                  className="bg-white shadow-sm"
+                  style={{
+                    width:
+                      state.baseWidth && state.baseWidth > 0
+                        ? state.baseWidth
+                        : "100%",
+                    height:
+                      state.baseHeight && state.baseHeight > 0
+                        ? state.baseHeight
+                        : "100%",
+                    minWidth:
+                      state.baseWidth && state.baseWidth > 0
+                        ? state.baseWidth
+                        : undefined,
+                    minHeight:
+                      state.baseHeight && state.baseHeight > 0
+                        ? state.baseHeight
+                        : undefined,
+                  }}
+                >
+                  <iframe
+                    className="w-full h-full border-none"
+                    srcDoc={directHtml || ""}
+                    title="Direct Render"
+                  />
+                </div>
+              </div>
             </div>
             <div className="bg-background flex flex-col h-full overflow-hidden">
               <div className="px-2 py-1 text-xs font-medium text-muted-foreground border-b text-center">
                 {t("translations.dsl.pipelineRender")}
               </div>
-              <iframe
-                className="flex-1 w-full border-none"
-                srcDoc={pipelineHtml || ""}
-                title="Pipeline Render"
-              />
+              <div className="flex-1 overflow-auto flex items-center justify-center bg-gray-100/50 dark:bg-gray-900/50 p-8">
+                <div
+                  className="bg-white shadow-sm"
+                  style={{
+                    width:
+                      state.baseWidth && state.baseWidth > 0
+                        ? state.baseWidth
+                        : "100%",
+                    height:
+                      state.baseHeight && state.baseHeight > 0
+                        ? state.baseHeight
+                        : "100%",
+                    minWidth:
+                      state.baseWidth && state.baseWidth > 0
+                        ? state.baseWidth
+                        : undefined,
+                    minHeight:
+                      state.baseHeight && state.baseHeight > 0
+                        ? state.baseHeight
+                        : undefined,
+                  }}
+                >
+                  <iframe
+                    className="w-full h-full border-none"
+                    srcDoc={pipelineHtml || ""}
+                    title="Pipeline Render"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {viewMode === "overlay" && (
-          <div className="relative w-full h-full">
-            <div className="absolute inset-0 bg-background">
-              <iframe
-                className="w-full h-full border-none"
-                srcDoc={directHtml || ""}
-                title="Direct Render"
-              />
-            </div>
+          <div className="flex-1 overflow-auto flex items-center justify-center bg-gray-100/50 dark:bg-gray-900/50 p-8">
             <div
-              className="absolute inset-0 bg-background pointer-events-none"
-              style={{ opacity: opacity / 100 }}
+              className="relative bg-white shadow-sm"
+              style={{
+                width:
+                  state.baseWidth && state.baseWidth > 0
+                    ? state.baseWidth
+                    : "100%",
+                height:
+                  state.baseHeight && state.baseHeight > 0
+                    ? state.baseHeight
+                    : "100%",
+                minWidth:
+                  state.baseWidth && state.baseWidth > 0
+                    ? state.baseWidth
+                    : undefined,
+                minHeight:
+                  state.baseHeight && state.baseHeight > 0
+                    ? state.baseHeight
+                    : undefined,
+              }}
             >
-              <iframe
-                className="w-full h-full border-none"
-                srcDoc={pipelineHtml || ""}
-                title="Pipeline Render"
-              />
+              <div className="absolute inset-0">
+                <iframe
+                  className="w-full h-full border-none"
+                  srcDoc={directHtml || ""}
+                  title="Direct Render"
+                />
+              </div>
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{ opacity: opacity / 100 }}
+              >
+                <iframe
+                  className="w-full h-full border-none"
+                  srcDoc={pipelineHtml || ""}
+                  title="Pipeline Render"
+                />
+              </div>
             </div>
           </div>
         )}

@@ -6,6 +6,7 @@
   "scripts": {
     "predev": "pnpm build:lib",
     "dev": "pnpm kill-port && nodemon --exec ts-node src/index.ts",
+    "dev:open": "pnpm dev",
     "dev:clean": "pnpm kill-port && nodemon --exec ts-node src/index.ts --watch src --ext ts,json",
     "dev:full": "pnpm build:lib && concurrently \"pnpm watch:lib\" \"pnpm dev\" --names \"LIB,SRV\" --prefix-colors \"blue,green\"",
     "kill-port": "lsof -ti:7788 | xargs kill -9 2>/dev/null || true",

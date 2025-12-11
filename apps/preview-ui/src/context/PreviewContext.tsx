@@ -42,7 +42,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
 
     function connect() {
       try {
-        es = new EventSource("http://localhost:7788/events");
+        es = new EventSource("/events");
 
         es.onopen = () => {
           setConnected(true);

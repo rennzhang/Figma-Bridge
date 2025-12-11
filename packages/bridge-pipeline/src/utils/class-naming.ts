@@ -30,7 +30,7 @@ const GENERIC_NAMES = new Set([
  */
 export function sanitizeClassName(name: string): string {
   if (!name || typeof name !== 'string') return '';
-  
+
   return name
     .toLowerCase()
     .trim()
@@ -57,24 +57,42 @@ export function sanitizeClassName(name: string): string {
  */
 export function shouldUseSemanticName(name: string): boolean {
   if (!name || typeof name !== 'string') return false;
-  
+
   const sanitized = sanitizeClassName(name);
-  
+
   // 太短
   if (sanitized.length < 2) return false;
-  
+
   // 纯数字
   if (/^\d+$/.test(sanitized)) return false;
-  
+
   // 通用名称
   if (GENERIC_NAMES.has(sanitized)) return false;
-  
+
   // 通用名称 + 数字后缀（如 frame-1, rectangle-2）
   const baseMatch = sanitized.match(/^([a-z]+)-\d+$/);
   if (baseMatch && GENERIC_NAMES.has(baseMatch[1])) return false;
-  
+
   return true;
 }
+
+// 与 Tailwind CSS 冲突的类名
+const CONFLICT_NAMES = new Set([
+  'table',
+  'block',
+  'inline',
+  'flex',
+  'grid',
+  'hidden',
+  'static',
+  'fixed',
+  'absolute',
+  'relative',
+  'sticky',
+  'container',
+  'visible',
+  'collapse',
+]);
 
 /**
  * 获取节点的语义化 class 名称
@@ -85,7 +103,17 @@ export function shouldUseSemanticName(name: string): boolean {
  */
 export function getSemanticClassName(nodeName: string, fallback: string = 'frame'): string {
   const sanitized = sanitizeClassName(nodeName);
-  return shouldUseSemanticName(nodeName) ? sanitized : fallback;
+
+  if (!shouldUseSemanticName(nodeName)) {
+    return fallback;
+  }
+
+  // 如果与 Tailwind 类名冲突，添加前缀
+  if (CONFLICT_NAMES.has(sanitized)) {
+    return `layer-${sanitized}`;
+  }
+
+  return sanitized;
 }
 
 /**
@@ -96,16 +124,16 @@ export function getSemanticClassName(nodeName: string, fallback: string = 'frame
  * @param useNamespace 是否使用命名空间前缀
  */
 export function getScopedClassName(
-  nodeName: string, 
+  nodeName: string,
   nodeId: string,
   useNamespace: boolean = false
 ): string {
   const semantic = getSemanticClassName(nodeName);
-  
+
   if (!useNamespace || semantic === 'frame') {
     return semantic;
   }
-  
+
   // 使用 ID 的一部分作为后缀，确保唯一性
   const idSuffix = nodeId.replace(/[^a-z0-9]/gi, '').slice(-6).toLowerCase();
   return `${semantic}-${idSuffix}`;

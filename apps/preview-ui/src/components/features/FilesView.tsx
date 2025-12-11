@@ -15,6 +15,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
+import { usePreview } from "@/context/PreviewContext";
 import { PreviewArea } from "@/components/features/PreviewArea";
 import { useTheme } from "@/context/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ export function FilesView({ filePath, files, onSelectFile }: FilesViewProps) {
   const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
   const { theme } = useTheme();
+  const { state } = usePreview();
 
   const [previewContent, setPreviewContent] = useState<string>("");
   const currentPreviewSource = useRef<string>("");
@@ -330,7 +332,12 @@ export function FilesView({ filePath, files, onSelectFile }: FilesViewProps) {
               </TooltipProvider>
             </div>
             <div className="flex-1 overflow-hidden">
-              <PreviewArea html={previewContent} hideToolbar={true} />
+              <PreviewArea
+                html={previewContent}
+                hideToolbar={true}
+                baseWidth={state.baseWidth}
+                baseHeight={state.baseHeight}
+              />
             </div>
           </div>
         </ResizablePanel>
