@@ -12,7 +12,7 @@ import { warmupChineseFontsMapping, extractFontsFromComposition } from './utils/
 import { getCacheStats, clearCache } from './cacheService';
 import { createLogger, listLogFiles, readTail } from './utils/logger';
 import { formatCss, formatHtml } from './utils/format';
-import { resolveFromApp, resolveFromWorkspace } from './utils/paths';
+import { resolveFromWorkspace } from './utils/paths';
 
 const logger = createLogger('main');
 
@@ -80,12 +80,9 @@ const OUTPUT_DIR = resolveFromWorkspace('output');
 const SVGS_DIR = resolveFromWorkspace('temp', 'svgs');
 const PREVIEW_ASSETS_DIR = resolveFromWorkspace('temp', 'preview');
 const REACT_UI_DIST = resolveFromWorkspace('apps', 'preview-ui', 'dist');
-const SHOULD_USE_REACT_UI = ['1', 'true', 'yes', 'react'].includes(String(process.env.BRIDGE_UI_MODE || process.env.BRIDGE_USE_REACT_UI || '').toLowerCase());
-const HAS_REACT_UI_BUILD = fs.existsSync(REACT_UI_DIST);
 const LOCALES_DIR = resolveFromWorkspace('locales');
 const IMAGES_ROOT = resolveFromWorkspace('temp', 'images');
 const FIXTURES_ROOT = resolveFromWorkspace('fixtures');
-const PUBLIC_DIR = resolveFromApp('public');
 
 type PreviewData = {
   composition: any;
@@ -1135,25 +1132,21 @@ app.use('/svgs', express.static(SVGS_DIR));
 app.use('/preview', express.static(PREVIEW_ASSETS_DIR));
 app.use('/fixtures', express.static(FIXTURES_ROOT));
 app.use('/output', express.static(OUTPUT_DIR));
-app.use('/legacy', express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
-if (SHOULD_USE_REACT_UI && HAS_REACT_UI_BUILD) {
-  app.use('/', express.static(REACT_UI_DIST, { extensions: ['html'] }));
-  app.get('*', (req, res, next) => {
-    const p = String(req.path || '').toLowerCase();
-    if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures') || p.startsWith('/legacy')) {
-      return next();
-    }
-    const indexPath = path.join(REACT_UI_DIST, 'index.html');
-    if (fs.existsSync(indexPath)) {
-      res.sendFile(indexPath);
-    } else {
-      next();
-    }
-  });
-} else {
-  app.use('/', express.static(PUBLIC_DIR, { extensions: ['html'] }));
-}
+// Serve React UI
+app.use('/', express.static(REACT_UI_DIST, { extensions: ['html'] }));
+app.get('*', (req, res, next) => {
+  const p = String(req.path || '').toLowerCase();
+  if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures')) {
+    return next();
+  }
+  const indexPath = path.join(REACT_UI_DIST, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    res.sendFile(indexPath);
+  } else {
+    res.status(404).send('Not Found');
+  }
+});
 
 warmupChineseFontsMapping().finally(() => {
   app.listen(PORT, () => {

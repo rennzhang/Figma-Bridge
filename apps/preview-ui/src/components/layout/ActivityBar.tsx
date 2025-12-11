@@ -38,7 +38,7 @@ export function ActivityBar({
     }
   };
 
-  const items = [
+  const mainItems = [
     { id: "layers", icon: Layers, label: t("translations.sidebar.layers") },
     {
       id: "html-preview",
@@ -50,21 +50,22 @@ export function ActivityBar({
       icon: SplitSquareHorizontal,
       label: t("translations.sidebar.dsl"),
     },
-    {
-      id: "settings",
-      icon: Settings,
-      label: t("translations.sidebar.settings"),
-    },
   ];
 
+  const settingsItem = {
+    id: "settings",
+    icon: Settings,
+    label: t("translations.sidebar.settings"),
+  };
+
   return (
-    <div className="flex w-12 flex-col items-center border-r bg-muted/40 py-4">
+    <div className="flex w-12 flex-col items-center border-r bg-muted/40 py-4 h-screen">
       <div className="mb-4">
-        <img src="/images/logo.png" alt="Logo" className="h-8 w-8" />
+        <img src="/assets/logo.png" alt="Logo" className="h-8 w-8" />
       </div>
       <TooltipProvider>
-        <div className="flex flex-col gap-4">
-          {items.map((item) => (
+        <div className="flex flex-col gap-4 w-full px-2">
+          {mainItems.map((item) => (
             <Tooltip key={item.id} delayDuration={0}>
               <TooltipTrigger asChild>
                 <Button
@@ -86,6 +87,28 @@ export function ActivityBar({
               </TooltipContent>
             </Tooltip>
           ))}
+        </div>
+
+        <div className="mt-auto flex flex-col gap-4 w-full px-2">
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "h-9 w-9 rounded-lg text-muted-foreground hover:text-foreground",
+                  currentView === settingsItem.id && "bg-muted text-foreground"
+                )}
+                onClick={() => handleItemClick(settingsItem.id)}
+              >
+                <settingsItem.icon className="h-5 w-5" />
+                <span className="sr-only">{settingsItem.label}</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="flex items-center gap-4">
+              {settingsItem.label}
+            </TooltipContent>
+          </Tooltip>
         </div>
       </TooltipProvider>
     </div>
