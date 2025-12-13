@@ -17,8 +17,10 @@ import { SettingsView } from "@/components/features/SettingsView";
 import { DslSidebar, DslContent } from "@/components/features/DslView";
 import { useTranslation } from "react-i18next";
 import { FilesView } from "@/components/features/FilesView";
+import { VerificationWorkbench } from "@/components/features/VerificationWorkbench";
 import { SettingsSidebar } from "@/components/features/SettingsSidebar";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 
@@ -40,9 +42,15 @@ function AppContent() {
   const currentView = location.pathname.substring(1) || "layers";
 
   // Load files when switching views
+  const [projectFiles, setProjectFiles] = useState<any[]>([]);
+  const [selectedProjectFile, setSelectedProjectFile] = useState<string | null>(
+    null
+  );
+
+  // Load files when switching views
   useEffect(() => {
     if (currentView === "html-preview") {
-      fetch("http://localhost:7788/api/files")
+      fetch("/api/files")
         .then((res) => res.json())
         .then((data) => {
           setFiles(data);
@@ -51,9 +59,27 @@ function AppContent() {
           }
         })
         .catch((err) => console.error("Failed to load files", err));
+    } else if (currentView === "react-preview") {
+      fetch("/api/project-files")
+        .then((res) => res.json())
+        .then((data) => {
+          const filtered = data.filter((f: any) =>
+            f.path.includes("src/generated")
+          );
+          setProjectFiles(filtered);
+          if (filtered.length > 0 && !selectedProjectFile) {
+            // Try to select Page.tsx or PageRaw.tsx or the first one
+            const preferred =
+              filtered.find((f: any) => f.path.includes("Page.tsx"))?.path ||
+              filtered.find((f: any) => f.path.includes("PageRaw.tsx"))?.path ||
+              filtered[0].path;
+            setSelectedProjectFile(preferred);
+          }
+        })
+        .catch((err) => console.error("Failed to load project files", err));
     } else if (currentView === "dsl") {
       setLoadingDsl(true);
-      fetch("http://localhost:7788/api/dsl/files")
+      fetch("/api/dsl/files")
         .then((res) => res.json())
         .then((data: { name: string }[]) =>
           setDslFiles(data.map((d) => d.name))
@@ -80,6 +106,10 @@ function AppContent() {
     file.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const filteredProjectFiles = projectFiles.filter((file) =>
+    file.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const renderSidebar = (onCollapse: () => void) => {
     switch (currentView) {
       case "layers":
@@ -103,17 +133,15 @@ function AppContent() {
             />
           </Sidebar>
         );
-      case "html-preview":
+      case "react-compare":
         return (
-          <Sidebar
-            title={t("translations.sidebar.files")}
-            onCollapse={onCollapse}
-          >
-            <FileExplorer
-              files={searchQuery ? filteredFiles : files}
-              selectedFile={selectedFile}
-              onSelect={setSelectedFile}
-            />
+          <Sidebar title="Verification" onCollapse={onCollapse} hideHeader>
+            <div className="p-4 text-sm text-col-muted-foreground bg-muted/20 m-2 rounded">
+              <p>Compare Mode Active</p>
+              <p className="text-xs mt-1 text-muted-foreground">
+                Use the toolbar to switch views.
+              </p>
+            </div>
           </Sidebar>
         );
       case "dsl":
@@ -159,14 +187,8 @@ function AppContent() {
       return <DslContent selectedFile={selectedDslFile} />;
     }
 
-    if (currentView === "html-preview") {
-      return (
-        <FilesView
-          filePath={selectedFile}
-          files={files}
-          onSelectFile={setSelectedFile}
-        />
-      );
+    if (currentView === "react-compare") {
+      return <VerificationWorkbench />;
     }
 
     if (!connected) {
@@ -203,22 +225,8 @@ function AppContent() {
   };
 
   const renderHeader = () => {
-    if (currentView === "html-preview") {
-      return (
-        <Header
-          title={
-            <div className="flex items-center gap-2">
-              <span>HTML Preview</span>
-              {selectedFile && (
-                <>
-                  <span className="text-muted-foreground">/</span>
-                  <span className="text-muted-foreground">{selectedFile}</span>
-                </>
-              )}
-            </div>
-          }
-        />
-      );
+    if (currentView === "react-compare") {
+      return <Header title="Unified Verification Workbench" />;
     }
     if (currentView === "layers") {
       return <Header title="原始图层预览" />;
@@ -238,31 +246,30 @@ function AppContent() {
       content={renderContent()}
       properties={renderProperties()}
       header={renderHeader()}
-      hideSidebar={currentView === "html-preview"}
+      hideSidebar={currentView === "react-compare"}
     />
   );
 }
 
 import { ThemeProvider } from "@/context/ThemeContext";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function App() {
   return (
     <ThemeProvider>
       <PreviewProvider>
-        <Router>
-          <Routes>
-            <Route path="/" element={<Navigate to="/layers" replace />} />
-            <Route path="/layers" element={<AppContent />} />
-            <Route path="/html-preview" element={<AppContent />} />
-            <Route
-              path="/files"
-              element={<Navigate to="/html-preview" replace />}
-            />
-            <Route path="/dsl" element={<AppContent />} />
-            <Route path="/settings" element={<AppContent />} />
-            <Route path="*" element={<Navigate to="/layers" replace />} />
-          </Routes>
-        </Router>
+        <TooltipProvider>
+          <Router>
+            <Routes>
+              <Route path="/" element={<Navigate to="/layers" replace />} />
+              <Route path="/layers" element={<AppContent />} />
+              <Route path="/react-compare" element={<AppContent />} />
+              <Route path="/dsl" element={<AppContent />} />
+              <Route path="/settings" element={<AppContent />} />
+              <Route path="*" element={<Navigate to="/layers" replace />} />
+            </Routes>
+          </Router>
+        </TooltipProvider>
       </PreviewProvider>
     </ThemeProvider>
   );

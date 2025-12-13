@@ -581,93 +581,72 @@ export function Page() {
 
 ---
 
-## 7. 目录结构 & 预览约定
+## 7. 目录结构 & 预览约定 (V2 Refactored)
 
-建议项目结构：
+我们将生成逻辑收敛在 `packages/bridge-pipeline` 中，利用 Monorepo 优势进行管理。
 
 ```txt
-project/
-  output/
-    index.html
-    svgs/...
-    styles.css
-
-  public/
-    svgs/...            # 可直接拷贝 output/svgs
-
+packages/bridge-pipeline/
   src/
-    generated/
-      PageRaw.tsx
-      Page.tsx
-      components/
-        QuestionHintBadge.tsx
-        AnswerOptionButton.tsx
-        StatusBar.tsx
-        ...
-      hooks/
-        useFitViewport.ts
+    react-generator/        # 新增模块
+      core/                 # 核心 AST 处理 (A/B/C 层)
+        html-parser.ts
+        jsx-generator.ts
+        component-extractor.ts
+      templates/            # 项目模板
+        vite-react-ts/      # Standalone 模式的脚手架
+      index.ts              # 导出 API 给 Server 使用
 
-    preview/
-      KmPreview.tsx     # 统一预览入口
+    cli.ts                  # CLI 入口
 
-    main.tsx            # 永远渲染 KmPreview
+apps/bridge-server/
+  src/routes/generate.ts    # 新增 API: POST /api/generate
 
-  scripts/
-    htmlToReact.ts          # A 层
-    extractComponents.ts    # B 层
-    checkDomEquivalence.ts  # C1 层
-    visualDiff.ts           # C2 层（可选）
-
-  package.json
+apps/preview-ui/
+  src/components/features/  # 前端集成
+    GenerationToolbar.tsx   # "导出 React" 按钮
 ```
 
-**预览入口（给人 & AI 用）：**
+### 7.1 导出模式 (Export Modes)
 
-```tsx
-// src/preview/KmPreview.tsx
-import React from "react";
-import { Page } from "../generated/Page";
+支持两种产物导出模式，满足不同场景：
 
-export const KmPreview = () => (
-  <div className="km-preview-root">
-    <Page />
-  </div>
-);
-```
+1.  **组件模式 (Component Mode)**:
+    - 仅输出 `PageRaw.tsx`, `Page.tsx`, `components/*.tsx`, `hooks/`。
+    - 适用于：用户手动将代码复制到现有项目中。
 
-```tsx
-// src/main.tsx
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { KmPreview } from "./preview/KmPreview";
+2.  **项目模式 (Project Mode)**:
+    - 生成完整的 Vite + React + TypeScript 项目。
+    - 包含 `package.json`, `vite.config.ts`, `tailwind.config.js`。
+    - 适用于：用户下载后直接 `npm install && npm run dev` 运行。
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <KmPreview />
-  </React.StrictMode>
-);
-```
+### 7.2 预览与集成
 
-**固定脚本命令：**
+我们将 "React Preview" 作为一个独立的**侧边栏入口**，位于 "Files View" (HTML Preview) 下方：
+
+1.  **Activity Bar**: 新增 "React Preview" 图标（类似 React Logo）。
+2.  **Files View 复用**: 点击进入后，自动定位到 `dist-react/` 目录。
+    - **生成操作**: 在此视图顶部保留 "Generate" 按钮。
+    - **预览逻辑**:
+      - **Project Mode**: 自动 serve 并预览 `vite` 产物。
+      - **Component Mode**: 浏览 `.tsx` 源码。
+
+这样将 "设计原稿 (HTML)" 与 "开发产物 (React)" 在导航上清晰分离。
+
+### 7.3 脚本命令 (CLI)
+
+保留 CLI 能力用于 CI/CD 或本地调试：
 
 ```json
+// packages/bridge-pipeline/package.json
 {
   "scripts": {
-    "km:build:raw": "ts-node scripts/htmlToReact.ts",
-    "km:build:components": "ts-node scripts/extractComponents.ts",
-    "km:check:dom": "ts-node scripts/checkDomEquivalence.ts",
-    "km:check:visual": "ts-node scripts/visualDiff.ts",
-    "km:preview": "vite" // 或其他 dev server
+    "gen:raw": "ts-node src/cli.ts raw --input ./output/index.html",
+    "gen:project": "ts-node src/cli.ts project --input ./output/index.html --out ./dist-react",
+    "verify": "ts-node src/cli.ts verify"
   }
 }
 ```
-
-AI / 人类只需记住：
-
-1. 生成基线：`npm run km:build:raw`
-2. 组件化：`npm run km:build:components`
-3. 检查：`npm run km:check:dom`
-4. 看效果：`npm run km:preview`
 
 ---
 

@@ -31,3 +31,6 @@ export {
 } from './utils/unit-converter';
 
 export type { FigmaNode, CompositionInput, FigmaVec2, FigmaRect, FigmaStyle, FigmaPaint, FigmaEffect, FigmaText, FigmaTextSegment } from './types/figma';
+
+// React Generator
+export { generateReact, GenerateOptions } from './react-generator/index';

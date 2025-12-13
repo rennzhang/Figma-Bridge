@@ -77,6 +77,8 @@
     "files.noFiles": "未找到文件",
     "files.openInBrowser": "在浏览器中打开",
     "files.openInFileManager": "在文件管理器中打开",
+    "files.sourceCodeOnly": "仅显示源代码",
+    "files.selectComponentHint": "这是一个 React 源码文件，无法直接预览。请选择一个 Component 组件文件以查看其实时预览效果。",
     "dsl.noFiles": "未找到 DSL 文件",
     "dsl.selectFile": "选择一个 DSL 文件进行比较",
     "dsl.directRender": "直接渲染 (预期)",

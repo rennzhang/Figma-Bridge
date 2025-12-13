@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
-import { exec } from 'child_process';
+import { exec, spawn, ChildProcess } from 'child_process';
 import { processBatch as processImageBatch, ensureUploadsDir, listMissing } from './imageService';
 import type { ImageItem } from './imageService';
 import { figmaToHtml, normalizeComposition, compositionToIR, normalizeHtml } from 'figma-html-bridge';
@@ -13,6 +13,7 @@ import { getCacheStats, clearCache } from './cacheService';
 import { createLogger, listLogFiles, readTail } from './utils/logger';
 import { formatCss, formatHtml } from './utils/format';
 import { resolveFromWorkspace } from './utils/paths';
+import { generateReact } from 'figma-html-bridge';
 
 const logger = createLogger('main');
 
@@ -128,6 +129,48 @@ const previewManager = new PreviewManager();
 
 app.get('/health', (_req, res) => {
   res.status(200).send('ok');
+});
+
+app.post('/api/open', (req, res) => {
+  const { target, type } = req.body; // target: path or url
+  if (!target) {
+    res.status(400).json({ error: 'Missing target' });
+    return;
+  }
+
+  logger.info('[open] Requesting open', { target, type });
+
+  // Resolve relative paths from workspace root
+  let finalTarget = target;
+  if (type === 'file' && !path.isAbsolute(target)) {
+    finalTarget = resolveFromWorkspace(target);
+  }
+
+  // Use 'open' command (macOS compatible, generic enough for now)
+  // For cross-platform, we might check process.platform
+  let cmd = 'open';
+  let args = [finalTarget];
+
+  if (process.platform === 'win32') {
+    cmd = 'cmd';
+    args = ['/c', 'start', '', finalTarget];
+  } else if (process.platform === 'linux') {
+    cmd = 'xdg-open';
+    args = [finalTarget];
+  }
+
+  // If type is file, we might want to ensure it resolves safely, but for a local dev tool, 
+  // absolute paths are often needed.
+
+  const child = spawn(cmd, args);
+
+  child.on('error', (err) => {
+    logger.error('[open] Failed to spawn open command', { error: err, finalTarget });
+    res.status(500).json({ success: false, error: err.message });
+  });
+
+  // We don't wait for close because 'open' returns immediately usually
+  res.json({ success: true, resolvedTarget: finalTarget });
 });
 
 app.get('/api/config', (_req, res) => {
@@ -902,6 +945,30 @@ app.post('/api/composition', async (req, res) => {
     } catch { }
   }
 
+  // Auto-generate React code for sync
+  try {
+    const inputPath = path.join(OUTPUT_DIR, 'index.html');
+    // Use 'project' mode to generate to dist-react for API access
+    const resolvedOutputPath = REACT_OUTPUT_DIR;
+
+    logger.info('[composition] Auto-generating React code...');
+    await generateReact({
+      inputPath,
+      outputPath: resolvedOutputPath,
+      mode: 'project'
+    });
+    logger.info('[composition] Auto-generation complete');
+
+    // Notify clients via SSE if available?
+    // previewManager.update might already do this for HTML, but maybe we need a specific event for React?
+    // Typically previewManager emits 'update' event. Frontend refetches HTML.
+    // We might need to ensure frontend ALSO refetches React code on 'update'.
+  } catch (e) {
+    logger.error('[composition] Auto-generation failed', e);
+  }
+
+  // Update preview manager (notifies clients via SSE) AFTER React generation is done
+  // This ensures frontend fetching React code gets the new version
   previewManager.update({
     composition,
     ir: irResult || undefined,
@@ -912,6 +979,7 @@ app.post('/api/composition', async (req, res) => {
     baseHeight: renderRes.baseHeight,
     compareHtml,
   });
+
   res.status(204).end();
 });
 
@@ -1123,6 +1191,44 @@ app.post('/api/dsl/composition', async (req, res) => {
   }
 });
 
+app.post('/api/generate', async (req, res) => {
+  const { mode = 'component', outputPath } = req.body || {};
+
+  try {
+    const inputPath = path.join(OUTPUT_DIR, 'index.html');
+    if (!fs.existsSync(inputPath)) {
+      res.status(400).json({ success: false, error: 'No output/index.html found. Please preview content first.' });
+      return;
+    }
+
+    let resolvedOutputPath: string;
+    if (outputPath) {
+      // Treat as relative to workspace root if relative
+      resolvedOutputPath = path.isAbsolute(outputPath) ? outputPath : resolveFromWorkspace(outputPath);
+    } else {
+      // Defaults
+      if (mode === 'project') {
+        resolvedOutputPath = resolveFromWorkspace('dist-react');
+      } else {
+        resolvedOutputPath = resolveFromWorkspace('src', 'generated', 'PageRaw.tsx');
+      }
+    }
+
+    logger.info('[generate] Starting generation', { mode, inputPath, resolvedOutputPath });
+
+    await generateReact({
+      inputPath,
+      outputPath: resolvedOutputPath,
+      mode: mode as 'component' | 'project'
+    });
+
+    res.json({ success: true, path: resolvedOutputPath });
+  } catch (e: any) {
+    logger.error('[generate] Failed', e);
+    res.status(500).json({ success: false, error: String(e?.message || e) });
+  }
+});
+
 app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), display-capture=(), clipboard-write=(self)');
   next();
@@ -1145,6 +1251,240 @@ app.get('*', (req, res, next) => {
     res.sendFile(indexPath);
   } else {
     res.status(404).send('Not Found');
+  }
+});
+
+const REACT_OUTPUT_DIR = resolveFromWorkspace('dist-react');
+app.use('/dist-react', express.static(REACT_OUTPUT_DIR));
+
+app.get('/api/project-files', (_req, res) => {
+  try {
+    if (!fs.existsSync(REACT_OUTPUT_DIR)) {
+      return res.json([]);
+    }
+
+    const files: any[] = [];
+
+    // Recursive walker function
+    function walk(dir: string, base: string) {
+      const list = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of list) {
+        const fullPath = path.join(dir, entry.name);
+        const relativePath = path.join(base, entry.name);
+
+        if (entry.isDirectory()) {
+          if (entry.name !== 'node_modules' && entry.name !== '.git') {
+            walk(fullPath, relativePath);
+          }
+        } else {
+          const ext = path.extname(entry.name).toLowerCase();
+          if (['.ts', '.tsx', '.js', '.jsx', '.css', '.html', '.json'].includes(ext)) {
+            files.push({
+              name: relativePath, // Use relative path as name
+              path: `dist-react/${relativePath}`,
+              type: ext.slice(1)
+            });
+          }
+        }
+      }
+    }
+
+    walk(REACT_OUTPUT_DIR, '');
+    res.json(files);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to list project files' });
+  }
+});
+
+app.get('/api/project-files/*', (req, res) => {
+  try {
+    const filename = (req.params as any)[0]; // Capture wildcard
+    const filePath = path.join(REACT_OUTPUT_DIR, filename);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'File not found' });
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    res.json({ content, filename });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to read file' });
+  }
+});
+
+// React Preview Server Management
+let reactPreviewProcess: ChildProcess | null = null;
+let reactPreviewPort: number | null = null;
+let reactPreviewStatus: 'stopped' | 'starting' | 'running' | 'error' = 'stopped';
+let reactPreviewError: string | null = null;
+
+function findAvailablePort(startPort: number): Promise<number> {
+  return new Promise((resolve) => {
+    const net = require('net');
+    const server = net.createServer();
+    server.listen(startPort, () => {
+      const port = server.address().port;
+      server.close(() => resolve(port));
+    });
+    server.on('error', () => {
+      resolve(findAvailablePort(startPort + 1));
+    });
+  });
+}
+
+async function startReactPreviewServer(): Promise<{ port: number } | { error: string }> {
+  if (reactPreviewProcess && reactPreviewStatus === 'running') {
+    return { port: reactPreviewPort! };
+  }
+
+  if (reactPreviewStatus === 'starting') {
+    return { error: 'Server is already starting' };
+  }
+
+  reactPreviewStatus = 'starting';
+  reactPreviewError = null;
+
+  const projectDir = REACT_OUTPUT_DIR;
+
+  if (!fs.existsSync(projectDir)) {
+    reactPreviewStatus = 'error';
+    reactPreviewError = 'dist-react directory not found';
+    return { error: reactPreviewError };
+  }
+
+  // Check if node_modules exists, if not install dependencies
+  const nodeModulesPath = path.join(projectDir, 'node_modules');
+  if (!fs.existsSync(nodeModulesPath)) {
+    logger.info('[react-preview] Installing dependencies...');
+    try {
+      await new Promise<void>((resolve, reject) => {
+        exec('npm install', { cwd: projectDir }, (error, stdout, stderr) => {
+          if (error) {
+            reject(new Error(`Failed to install dependencies: ${stderr || error.message}`));
+          } else {
+            resolve();
+          }
+        });
+      });
+    } catch (e: any) {
+      reactPreviewStatus = 'error';
+      reactPreviewError = e.message;
+      return { error: e.message };
+    }
+  }
+
+  // Find available port
+  const port = await findAvailablePort(5180);
+  reactPreviewPort = port;
+
+  logger.info('[react-preview] Starting Vite dev server on port', { port });
+
+  return new Promise((resolve) => {
+    const viteProcess = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
+      cwd: projectDir,
+      shell: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    reactPreviewProcess = viteProcess;
+
+    let started = false;
+    const timeout = setTimeout(() => {
+      if (!started) {
+        reactPreviewStatus = 'error';
+        reactPreviewError = 'Timeout waiting for Vite to start';
+        resolve({ error: reactPreviewError });
+      }
+    }, 30000);
+
+    viteProcess.stdout?.on('data', (data: Buffer) => {
+      const output = data.toString();
+      logger.info('[react-preview] stdout:', output);
+      if (output.includes('Local:') && !started) {
+        started = true;
+        clearTimeout(timeout);
+        reactPreviewStatus = 'running';
+        resolve({ port });
+      }
+    });
+
+    viteProcess.stderr?.on('data', (data: Buffer) => {
+      const output = data.toString();
+      logger.warn('[react-preview] stderr:', output);
+    });
+
+    viteProcess.on('close', (code) => {
+      logger.info('[react-preview] Process exited with code', { code });
+      reactPreviewProcess = null;
+      reactPreviewStatus = 'stopped';
+      reactPreviewPort = null;
+      if (!started) {
+        clearTimeout(timeout);
+        reactPreviewError = `Vite process exited with code ${code}`;
+        resolve({ error: reactPreviewError });
+      }
+    });
+
+    viteProcess.on('error', (err) => {
+      logger.error('[react-preview] Process error', { err });
+      reactPreviewStatus = 'error';
+      reactPreviewError = err.message;
+      if (!started) {
+        clearTimeout(timeout);
+        resolve({ error: err.message });
+      }
+    });
+  });
+}
+
+function stopReactPreviewServer() {
+  if (reactPreviewProcess) {
+    reactPreviewProcess.kill();
+    reactPreviewProcess = null;
+    reactPreviewStatus = 'stopped';
+    reactPreviewPort = null;
+    reactPreviewError = null;
+  }
+}
+
+app.get('/api/react-preview/status', (_req, res) => {
+  res.json({
+    status: reactPreviewStatus,
+    port: reactPreviewPort,
+    error: reactPreviewError,
+    url: reactPreviewPort ? `http://localhost:${reactPreviewPort}` : null
+  });
+});
+
+app.post('/api/react-preview/start', async (_req, res) => {
+  try {
+    const result = await startReactPreviewServer();
+    if ('error' in result) {
+      res.status(500).json({ success: false, error: result.error });
+    } else {
+      res.json({ success: true, port: result.port, url: `http://localhost:${result.port}` });
+    }
+  } catch (e: any) {
+    res.status(500).json({ success: false, error: String(e?.message || e) });
+  }
+});
+
+app.post('/api/react-preview/stop', (_req, res) => {
+  stopReactPreviewServer();
+  res.json({ success: true });
+});
+
+app.post('/api/react-preview/restart', async (_req, res) => {
+  stopReactPreviewServer();
+  try {
+    const result = await startReactPreviewServer();
+    if ('error' in result) {
+      res.status(500).json({ success: false, error: result.error });
+    } else {
+      res.json({ success: true, port: result.port, url: `http://localhost:${result.port}` });
+    }
+  } catch (e: any) {
+    res.status(500).json({ success: false, error: String(e?.message || e) });
   }
 });
 

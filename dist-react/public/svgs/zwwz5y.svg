@@ -1,0 +1,22 @@
+<svg width="35" height="37" viewBox="0 0 35 37" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_3093_13863)" data-figma-bg-blur-radius="7.11432">
+<path d="M3.88086 10.0894C3.88086 7.91609 3.88086 6.82944 4.30381 5.99935C4.67585 5.26918 5.2695 4.67553 5.99967 4.30349C6.82976 3.88054 7.91641 3.88054 10.0897 3.88054H21.672C23.8453 3.88054 24.932 3.88054 25.7621 4.30349C26.4922 4.67553 27.0859 5.26918 27.4579 5.99935C27.8809 6.82944 27.8809 7.91609 27.8809 10.0894V23.6717C27.8809 25.845 27.8809 26.9316 27.4579 27.7617C27.0859 28.4919 26.4922 29.0855 25.7621 29.4576C24.932 29.8805 23.8453 29.8805 21.672 29.8805H10.0897C7.91641 29.8805 6.82976 29.8805 5.99967 29.4576C5.2695 29.0855 4.67585 28.4919 4.30381 27.7617C3.88086 26.9316 3.88086 25.845 3.88086 23.6717V10.0894Z" fill="url(#paint0_linear_3093_13863)"/>
+</g>
+<defs>
+<filter id="filter0_d_3093_13863" x="-3.23346" y="-3.23378" width="38.2286" height="40.2286" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="1.29351" dy="1.29351"/>
+<feGaussianBlur stdDeviation="2.58702"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.282353 0 0 0 0 0.196078 0 0 0 0 0.129412 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_3093_13863"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_3093_13863" result="shape"/>
+</filter>
+<clipPath id="bgblur_0_3093_13863_clip_path" transform="translate(3.23346 3.23378)"><path d="M3.88086 10.0894C3.88086 7.91609 3.88086 6.82944 4.30381 5.99935C4.67585 5.26918 5.2695 4.67553 5.99967 4.30349C6.82976 3.88054 7.91641 3.88054 10.0897 3.88054H21.672C23.8453 3.88054 24.932 3.88054 25.7621 4.30349C26.4922 4.67553 27.0859 5.26918 27.4579 5.99935C27.8809 6.82944 27.8809 7.91609 27.8809 10.0894V23.6717C27.8809 25.845 27.8809 26.9316 27.4579 27.7617C27.0859 28.4919 26.4922 29.0855 25.7621 29.4576C24.932 29.8805 23.8453 29.8805 21.672 29.8805H10.0897C7.91641 29.8805 6.82976 29.8805 5.99967 29.4576C5.2695 29.0855 4.67585 28.4919 4.30381 27.7617C3.88086 26.9316 3.88086 25.845 3.88086 23.6717V10.0894Z"/>
+</clipPath><linearGradient id="paint0_linear_3093_13863" x1="10.5719" y1="4.10652" x2="20.3411" y2="30.1577" gradientUnits="userSpaceOnUse">
+<stop stop-color="#7ECAFA"/>
+<stop offset="1" stop-color="#6396ED"/>
+</linearGradient>
+</defs>
+</svg>

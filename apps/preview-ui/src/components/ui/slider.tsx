@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const Slider = React.forwardRef<
   HTMLInputElement,
-  React.InputHTMLAttributes<HTMLInputElement> & {
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, "value"> & {
     value?: number[];
     onValueChange?: (value: number[]) => void;
     max?: number;

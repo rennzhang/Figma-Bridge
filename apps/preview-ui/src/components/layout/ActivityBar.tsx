@@ -6,7 +6,13 @@ import {
   TooltipProvider,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Layers, Code2, Settings, SplitSquareHorizontal } from "lucide-react";
+import {
+  Layers,
+  Code2,
+  Settings,
+  SplitSquareHorizontal,
+  FileCode2,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -41,13 +47,13 @@ export function ActivityBar({
   const mainItems = [
     { id: "layers", icon: Layers, label: t("translations.sidebar.layers") },
     {
-      id: "html-preview",
-      icon: Code2,
-      label: t("translations.sidebar.files"),
+      id: "react-compare",
+      icon: SplitSquareHorizontal,
+      label: "Verification",
     },
     {
       id: "dsl",
-      icon: SplitSquareHorizontal,
+      icon: Code2,
       label: t("translations.sidebar.dsl"),
     },
   ];

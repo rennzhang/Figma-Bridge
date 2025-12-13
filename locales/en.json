@@ -75,6 +75,8 @@
     "code.selectFile": "Select a file to view its content",
     "files.loading": "Loading files...",
     "files.noFiles": "No files found",
+    "files.sourceCodeOnly": "Source Code Only",
+    "files.selectComponentHint": "This is a React source file and cannot be previewed directly. Please select a Component file to see the live preview.",
     "dsl.noFiles": "No DSL files found",
     "dsl.selectFile": "Select a DSL file to compare",
     "dsl.directRender": "Direct Render (Expected)",

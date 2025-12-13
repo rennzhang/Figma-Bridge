@@ -12,7 +12,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "gen:raw": "ts-node src/cli.ts raw",
+    "gen:project": "ts-node src/cli.ts project"
   },
   "repository": {
     "type": "git",
@@ -36,11 +38,19 @@
   "author": "kingkongshot",
   "license": "MIT",
   "dependencies": {
+    "@babel/generator": "^7.28.5",
+    "@babel/parser": "^7.28.5",
+    "@babel/types": "^7.28.5",
     "cheerio": "^1.1.2",
-    "css-to-tailwindcss": "^1.0.5"
+    "css-to-tailwindcss": "^1.0.5",
+    "fs-extra": "^11.3.2",
+    "jsdom": "^27.3.0",
+    "parse5": "^8.0.0",
+    "style-to-object": "^1.0.14"
   },
   "devDependencies": {
     "@types/cheerio": "^0.22.35",
+    "ts-node": "^10.9.2",
     "typescript": "^5.4.2"
   }
 }

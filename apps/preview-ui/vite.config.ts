@@ -2,8 +2,15 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
+import { codeInspectorPlugin } from 'code-inspector-plugin';
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    codeInspectorPlugin({
+      bundler: 'vite',
+    }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -24,7 +31,8 @@ export default defineConfig({
       '/images': 'http://localhost:7788',
       '/svgs': 'http://localhost:7788',
       '/fixtures': 'http://localhost:7788',
-      '/output': 'http://localhost:7788'
+      '/output': 'http://localhost:7788',
+      '/dist-react': 'http://localhost:7788'
     }
   },
   build: {
