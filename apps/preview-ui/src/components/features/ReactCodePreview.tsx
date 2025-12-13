@@ -64,31 +64,75 @@ function normalizeAssetPaths(source: string): string {
  * 从代码中提取组件名称
  */
 function extractComponentName(code: string): string | null {
-  // 匹配 export function ComponentName 或 function ComponentName
-  const match = code.match(/(?:export\s+)?function\s+(\w+)/);
-  return match ? match[1] : null;
+  // 匹配 export function ComponentName 或 function ComponentName 或 const ComponentName = (supported types)
+  const match = code.match(/(?:export\s+)?(?:function\s+(\w+)|const\s+(\w+)(?:[^=]*)=)/);
+  return match ? (match[1] || match[2]) : null;
 }
 
 /**
- * 从代码中提取导入的组件列表
- * 匹配格式:
- * - import { ComponentName } from "./components/ComponentName" (Page.tsx)
- * - import { ComponentName } from "./ComponentName" (组件间引用)
- * 支持任意组件名（包括语义化命名如 Btn, HasWrapper, Main 等）
+ * 从代码中提取导入的组件和数据列表
+ * 支持格式:
+ * - import { A } from "./ComponentName"
+ * - import { A, B, C } from "./path"
+ * - import { A } from "./components/ComponentName"
+ * - import { A, B } from "./sections"
+ * - import { defaultData } from "./mockData" (小写数据导入)
+ *
+ * 排除:
+ * - import type { ... } from "..." (TypeScript 类型导入)
+ * - import { type A, B } from "..." (混合导入中的类型)
  */
-function extractImports(code: string): string[] {
-  const imports: string[] = [];
-  // 匹配两种路径格式：
-  // 1. "./components/ComponentName" (Page.tsx 引用组件)
-  // 2. "./ComponentName" (组件间相互引用)
-  // 组件名格式：大写字母开头，可包含字母、数字、下划线
-  const regex =
-    /import\s+\{\s*([A-Z][A-Za-z0-9_]*)\s*\}\s+from\s+["']\.\/(?:components\/)?([A-Z][A-Za-z0-9_]*)["']/g;
+function extractImports(code: string): { names: string[]; path: string }[] {
+  const imports: { names: string[]; path: string }[] = [];
+  // 匹配所有 import { ... } from './...' 格式 (支持多行)
+  // 使用负向前瞻排除 "import type" 语法
+  const regex = /import\s+(?!type\s+)\{([\s\S]*?)\}\s+from\s+["'](\.[^"']+)["']/g;
   let match;
   while ((match = regex.exec(code)) !== null) {
-    imports.push(match[2]);
+    const names = match[1]
+      .split(",")
+      .map((n) => n.trim())
+      // 排除 "type Xxx" 格式的混合类型导入，保留所有有效导入（组件和数据）
+      .filter((n) => n.length > 0 && !n.startsWith("type "));
+    const path = match[2];
+    if (names.length > 0) {
+      imports.push({ names, path });
+    }
   }
   return imports;
+}
+
+/**
+ * 根据导入路径和基础路径，解析实际文件路径
+ */
+function resolveImportPath(
+  importPath: string,
+  componentBasePath: string
+): string[] {
+  // 移除开头的 ./
+  const cleanPath = importPath.replace(/^\.\//, "");
+
+  // 如果是目录导入（如 ./sections），返回 index.ts 路径
+  // 否则返回具体文件路径
+  const paths: string[] = [];
+
+  // 尝试作为文件导入 (Prioritize files over directories to reduce 404s)
+  paths.push(`${componentBasePath}/${cleanPath}.tsx`);
+  paths.push(`${componentBasePath}/${cleanPath}.ts`);
+
+  // 尝试作为目录导入 (barrel export)
+  paths.push(`${componentBasePath}/${cleanPath}/index.ts`);
+  paths.push(`${componentBasePath}/${cleanPath}/index.tsx`);
+  
+  // 如果路径包含 components/，也尝试移除 components 前缀 (Handle shorthand)
+  if (cleanPath.startsWith("components/")) {
+    const withoutComponents = cleanPath.replace("components/", "");
+    paths.push(`${componentBasePath}/${withoutComponents}.tsx`);
+    paths.push(`${componentBasePath}/${withoutComponents}.ts`);
+  }
+
+
+  return paths;
 }
 
 /**
@@ -108,11 +152,14 @@ function topologicalSort(dependencies: Record<string, string>): string[] {
   // 构建依赖边：如果 A 依赖 B，则 B -> A
   for (const [name, code] of Object.entries(dependencies)) {
     const imports = extractImports(code);
-    for (const dep of imports) {
-      if (dependencies[dep]) {
-        // dep 被 name 依赖，所以 dep 要先定义
-        graph.get(dep)!.push(name);
-        inDegree.set(name, (inDegree.get(name) || 0) + 1);
+    // 从所有导入中提取组件名
+    for (const imp of imports) {
+      for (const depName of imp.names) {
+        if (dependencies[depName]) {
+          // dep 被 name 依赖，所以 dep 要先定义
+          graph.get(depName)!.push(name);
+          inDegree.set(name, (inDegree.get(name) || 0) + 1);
+        }
       }
     }
   }
@@ -213,16 +260,17 @@ export function ReactCodePreview({
       // 2. 规范化资源路径
       let processedCode = normalizeAssetPaths(code);
 
-      // 3. 移除 import 语句
+  // 3. 移除 import 语句 (支持多行)
       processedCode = processedCode.replace(
-        /import\s+.*?from\s+['"].*?['"];?\n?/g,
+        /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
         ""
       );
 
-      // 4. 移除 export 关键字
+      // 4. 移除 export 关键字（支持 function 和 const）
       processedCode = processedCode
         .replace(/export\s+default\s+function/g, "function")
-        .replace(/export\s+function/g, "function");
+        .replace(/export\s+function/g, "function")
+        .replace(/export\s+const/g, "const");
 
       // 5. 修复 props.data-layer-id 被解析为减法运算的问题
       // props.data-layer-id -> props["data-layer-id"]
@@ -240,20 +288,31 @@ export function ReactCodePreview({
       const sortedDeps = topologicalSort(dependencies);
       console.log("[ReactCodePreview] Sorted dependencies:", sortedDeps);
 
+      // 跟踪已处理的内容，避免同一文件被重复添加（如 mockData.ts 的多个导出）
+      const processedContents = new Set<string>();
+
       for (const depName of sortedDeps) {
         const depCode = dependencies[depName];
         if (!depCode) continue;
 
+        // 避免重复处理相同内容（同一文件的多个导出）
+        if (processedContents.has(depCode)) {
+          console.log(`[ReactCodePreview] Skipping duplicate content for: ${depName}`);
+          continue;
+        }
+        processedContents.add(depCode);
+
         let depProcessed = normalizeAssetPaths(depCode);
-        // 移除 import
+        // 移除 import (支持多行)
         depProcessed = depProcessed.replace(
-          /import\s+.*?from\s+['"].*?['"];?\n?/g,
+          /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
           ""
         );
-        // 移除 export
+        // 移除 export（支持 function 和 const）
         depProcessed = depProcessed
           .replace(/export\s+default\s+function/g, "function")
-          .replace(/export\s+function/g, "function");
+          .replace(/export\s+function/g, "function")
+          .replace(/export\s+const/g, "const");
         // 修复 props.data-layer-id
         depProcessed = depProcessed.replace(
           /props\.data-layer-id/g,
@@ -369,6 +428,8 @@ interface PagePreviewProps {
   code: string;
   /** API 前缀用于获取依赖组件 */
   apiPrefix?: string;
+  /** 组件目录基础路径（默认为 src/generated/components） */
+  componentBasePath?: string;
   /** 滚动容器的Ref */
   scrollRef?: React.RefObject<HTMLDivElement>;
   /** 自定义类名 */
@@ -379,6 +440,7 @@ export function PagePreview({
   filePath,
   code,
   apiPrefix = "/api/project-files",
+  componentBasePath = "src/generated",
   scrollRef,
   className,
 }: PagePreviewProps) {
@@ -419,48 +481,139 @@ export function PagePreview({
       try {
         const loadedDeps: Record<string, string> = {};
         const visited = new Set<string>();
-        let queue: string[] = [...imports];
+
+        // 构建初始队列：{ componentName, importPath, basePath }
+        type QueueItem = {
+          name: string;
+          importPath: string;
+          basePath: string;
+        };
+        let queue: QueueItem[] = [];
+
+        // 从初始导入构建队列
+        for (const imp of imports) {
+          for (const name of imp.names) {
+            queue.push({
+              name,
+              importPath: imp.path,
+              basePath: componentBasePath,
+            });
+          }
+        }
 
         while (queue.length > 0) {
           // Filter unique unvisited components for this batch
-          const batch = Array.from(new Set(queue)).filter(
-            (c) => !visited.has(c)
-          );
+          const batch = queue.filter((item) => !visited.has(item.name));
           // Clear queue for next generation of imports
           queue = [];
 
           if (batch.length === 0) break;
 
           // Mark current batch as visited
-          batch.forEach((c) => visited.add(c));
+          batch.forEach((item) => visited.add(item.name));
 
-          console.log(`[PagePreview] Loading batch: ${batch.join(", ")}`);
+          console.log(
+            `[PagePreview] Loading batch:`,
+            batch.map((b) => b.name)
+          );
 
           await Promise.all(
-            batch.map(async (componentName) => {
-              const path = `src/generated/components/${componentName}.tsx`;
+            batch.map(async (item) => {
+              const { name, importPath, basePath } = item;
 
-              try {
-                const res = await fetch(`${apiPrefix}/${path}`);
-                if (!res.ok) {
-                  console.warn(
-                    `[PagePreview] Failed to load ${componentName}: ${res.status}`
-                  );
-                  return;
+              // 尝试多种路径
+              const possiblePaths = resolveImportPath(importPath, basePath);
+
+              let content: string | null = null;
+              let successPath: string | null = null;
+
+              for (const tryPath of possiblePaths) {
+                try {
+                  const res = await fetch(`${apiPrefix}/${tryPath}`);
+                  if (res.ok) {
+                    const data = await res.json();
+                    content = data.content;
+                    successPath = tryPath;
+                    break;
+                  }
+                } catch {
+                  // 继续尝试下一个路径
                 }
-                const data = await res.json();
-                const content = data.content;
+              }
 
-                loadedDeps[componentName] = content;
-
-                // Extract imports from this component's code and add to queue
-                const nestedImports = extractImports(content);
-                queue.push(...nestedImports);
-              } catch (err) {
-                console.error(
-                  `[PagePreview] Error loading ${componentName}`,
-                  err
+              if (!content) {
+                console.warn(
+                  `[PagePreview] Failed to load ${name}, tried:`,
+                  possiblePaths
                 );
+                return;
+              }
+
+              console.log(`[PagePreview] Loaded ${name} from ${successPath}`);
+
+              // 如果是 index.ts/tsx (barrel export)，需要从中提取具体组件的 re-export
+              if (successPath?.includes("index.")) {
+                // 解析 barrel exports，找到实际的组件文件
+                // 格式: export { ComponentName } from './ComponentName';
+                const reExportRegex =
+                  /export\s+\{\s*(\w+)\s*\}\s+from\s+["']\.\/(\w+)["']/g;
+                let reMatch;
+                const reExports: Record<string, string> = {};
+                while ((reMatch = reExportRegex.exec(content)) !== null) {
+                  reExports[reMatch[1]] = reMatch[2];
+                }
+
+                // 如果当前组件在 re-exports 中，加载实际文件
+                if (reExports[name]) {
+                  const actualPath = successPath.replace(
+                    /index\.(ts|tsx)$/,
+                    `${reExports[name]}.tsx`
+                  );
+                  try {
+                    const actualRes = await fetch(`${apiPrefix}/${actualPath}`);
+                    if (actualRes.ok) {
+                      const actualData = await actualRes.json();
+                      if (actualData.content) {
+                        content = actualData.content;
+                        console.log(
+                          `[PagePreview] Loaded actual component ${name} from ${actualPath}`
+                        );
+                      }
+                    }
+                  } catch {
+                    console.warn(
+                      `[PagePreview] Failed to load actual file for ${name}: ${actualPath}`
+                    );
+                  }
+                }
+              }
+
+              // 确保 content 是字符串
+              if (!content) {
+                console.warn(`[PagePreview] Content is empty for ${name}`);
+                return;
+              }
+
+              loadedDeps[name] = content;
+
+              // 提取嵌套导入并添加到队列
+              const nestedImports = extractImports(content);
+
+              // 计算新的基础路径（基于当前文件的目录）
+              const currentDir = successPath
+                ? successPath.substring(0, successPath.lastIndexOf("/"))
+                : basePath;
+
+              for (const nestedImp of nestedImports) {
+                for (const nestedName of nestedImp.names) {
+                  if (!visited.has(nestedName) && !loadedDeps[nestedName]) {
+                    queue.push({
+                      name: nestedName,
+                      importPath: nestedImp.path,
+                      basePath: currentDir,
+                    });
+                  }
+                }
               }
             })
           );
@@ -486,7 +639,7 @@ export function PagePreview({
     return () => {
       isMounted = false;
     };
-  }, [code, apiPrefix]);
+  }, [code, apiPrefix, componentBasePath]);
 
   if (error) {
     return (

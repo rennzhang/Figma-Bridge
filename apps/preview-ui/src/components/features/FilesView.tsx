@@ -442,6 +442,7 @@ export function FilesView({
                     filePath={filePath || ""}
                     code={content}
                     apiPrefix={apiPrefix}
+                    componentBasePath={filePath?.includes("optimized") ? "src/optimized" : "src/generated"}
                   />
                 ) : filePath?.includes("components/Component_") ? (
                   // 单组件预览

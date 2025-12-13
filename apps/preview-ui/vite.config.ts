@@ -6,10 +6,10 @@ import { codeInspectorPlugin } from 'code-inspector-plugin';
 
 export default defineConfig({
   plugins: [
-    react(),
     codeInspectorPlugin({
       bundler: 'vite',
     }),
+    react(),
   ],
   resolve: {
     alias: {

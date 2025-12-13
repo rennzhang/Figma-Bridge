@@ -20,6 +20,7 @@ import {
   Columns,
   Rows,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // Imports
@@ -61,6 +62,13 @@ export function VerificationWorkbench({
   const [layoutMode, setLayoutMode] = useState<"horizontal" | "vertical">(
     "horizontal"
   );
+
+  // React Source Mode: generated (原始生成) vs optimized (AI优化后)
+  const [reactSourceMode, setReactSourceMode] = useState<"generated" | "optimized">("generated");
+  const [hasOptimized, setHasOptimized] = useState(false);
+  const [optimizedPageCode, setOptimizedPageCode] = useState<string>("");
+  const [optimizedComponents, setOptimizedComponents] = useState<any[]>([]);
+  const [optimizedComponentCodes, setOptimizedComponentCodes] = useState<Record<string, string>>({});
 
   // Data State
   const [htmlContent, setHtmlContent] = useState<string>("");
@@ -124,7 +132,7 @@ export function VerificationWorkbench({
       .then((css) => setCssContent(css))
       .catch((e) => console.error("Failed to load styles.css", e));
 
-    // 3. Load React Page
+    // 3. Load React Page (Generated)
     fetch(`${apiPrefix}/src/generated/Page.tsx?t=${ts}`)
       .then((res) => res.json())
       .then((data) => {
@@ -133,7 +141,7 @@ export function VerificationWorkbench({
       })
       .catch((e) => console.error("Failed to load Page.tsx", e));
 
-    // 4. Load Component List
+    // 4. Load Component List (Generated)
     fetch(`${apiPrefix}/src/generated/extraction-report.json?t=${ts}`)
       .then((res) => res.json())
       .then((data) => {
@@ -145,6 +153,49 @@ export function VerificationWorkbench({
         }
       })
       .catch((e) => console.error("Failed to load extraction report", e));
+
+    // 5. Check and Load Optimized Code (if exists)
+    fetch(`${apiPrefix}/src/optimized/Page.tsx?t=${ts}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Not found");
+        return res.json();
+      })
+      .then((data) => {
+        setOptimizedPageCode(data.content);
+        setHasOptimized(true);
+        console.log("[VerificationWorkbench] Optimized Page.tsx loaded");
+      })
+      .catch(() => {
+        setHasOptimized(false);
+        setOptimizedPageCode("");
+      });
+
+    // 6. Load Optimized Component List (if exists)
+    fetch(`${apiPrefix}/src/optimized/optimization-report.json?t=${ts}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Not found");
+        return res.json();
+      })
+      .then((data) => {
+        try {
+          const report = JSON.parse(data.content);
+          // optimization-report.json 使用 newComponents 数组，每个元素包含 name 属性
+          if (report.newComponents && Array.isArray(report.newComponents)) {
+            const componentNames = report.newComponents.map(
+              (c: { name: string }) => c.name
+            );
+            setOptimizedComponents(componentNames);
+          } else if (report.components) {
+            // 向后兼容：旧格式直接使用 components 数组
+            setOptimizedComponents(report.components);
+          }
+        } catch (e) {
+          console.error("Failed to parse optimization report", e);
+        }
+      })
+      .catch(() => {
+        setOptimizedComponents([]);
+      });
   }, [apiPrefix]);
 
   const refreshDataRef = useRef(refreshData);
@@ -244,15 +295,17 @@ export function VerificationWorkbench({
   }, [htmlContent]);
 
   const reactStats = useMemo(() => {
-    if (!pageCode) return null;
-    const lines = pageCode.split("\n").length;
-    const chars = pageCode.length;
-    const componentCount = components.length;
+    const code = reactSourceMode === "optimized" ? optimizedPageCode : pageCode;
+    const comps = reactSourceMode === "optimized" ? optimizedComponents : components;
+    if (!code) return null;
+    const lines = code.split("\n").length;
+    const chars = code.length;
+    const componentCount = comps.length;
     const resourceMatches =
-      pageCode.match(/(?:src="|url\()['"]?([^'"()]+)/g) || [];
+      code.match(/(?:src="|url\()['"]?([^'"()]+)/g) || [];
     const resources = resourceMatches.length;
     return { lines, chars, componentCount, resources };
-  }, [pageCode, components]);
+  }, [pageCode, components, optimizedPageCode, optimizedComponents, reactSourceMode]);
 
   // --- Helper Functions (Not Components) ---
   const getComparisonView = () => (
@@ -349,8 +402,47 @@ export function VerificationWorkbench({
             >
               <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
                 <div className="flex flex-row items-center gap-2">
-                  <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-xs font-medium border shadow-sm self-start">
-                    Implementation (React)
+                  {/* Source Mode Toggle: Generated vs Optimized */}
+                  <div className="react-source-toggle flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 gap-0.5 pointer-events-auto">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          onClick={() => setReactSourceMode("generated")}
+                          className={cn(
+                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
+                            reactSourceMode === "generated"
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                          )}
+                        >
+                          <Code2 className="h-3 w-3" />
+                          Generated
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>原始机器生成代码</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          onClick={() => hasOptimized && setReactSourceMode("optimized")}
+                          disabled={!hasOptimized}
+                          className={cn(
+                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
+                            reactSourceMode === "optimized"
+                              ? "bg-primary text-primary-foreground"
+                              : hasOptimized
+                                ? "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                : "text-muted-foreground/40 cursor-not-allowed"
+                          )}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          Optimized
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {hasOptimized ? "AI 优化后代码" : "尚无优化版本 (使用 figma-layout-optimizer skill 生成)"}
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   {reactStats && (
                     <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
@@ -426,7 +518,8 @@ export function VerificationWorkbench({
                 <div className="comparison-preview-react w-[1000px] h-[600px] shadow-lg bg-white box-border overflow-hidden shrink-0">
                   <PagePreview
                     filePath="Page.tsx"
-                    code={pageCode}
+                    code={reactSourceMode === "optimized" ? optimizedPageCode : pageCode}
+                    componentBasePath={reactSourceMode === "optimized" ? "src/optimized" : "src/generated"}
                     className="h-full w-full pointer-events-none"
                   />
                 </div>
