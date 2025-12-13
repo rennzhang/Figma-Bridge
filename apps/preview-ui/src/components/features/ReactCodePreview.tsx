@@ -71,18 +71,84 @@ function extractComponentName(code: string): string | null {
 
 /**
  * 从代码中提取导入的组件列表
- * 匹配格式: import { Component_xxx } from "./components/Component_xxx"
+ * 匹配格式:
+ * - import { ComponentName } from "./components/ComponentName" (Page.tsx)
+ * - import { ComponentName } from "./ComponentName" (组件间引用)
+ * 支持任意组件名（包括语义化命名如 Btn, HasWrapper, Main 等）
  */
 function extractImports(code: string): string[] {
   const imports: string[] = [];
-  // 匹配 import { ComponentName } from "./components/ComponentName"
+  // 匹配两种路径格式：
+  // 1. "./components/ComponentName" (Page.tsx 引用组件)
+  // 2. "./ComponentName" (组件间相互引用)
+  // 组件名格式：大写字母开头，可包含字母、数字、下划线
   const regex =
-    /import\s+\{\s*(Component_[\w]+)\s*\}\s+from\s+["']\.\/components\/(Component_[\w]+)["']/g;
+    /import\s+\{\s*([A-Z][A-Za-z0-9_]*)\s*\}\s+from\s+["']\.\/(?:components\/)?([A-Z][A-Za-z0-9_]*)["']/g;
   let match;
   while ((match = regex.exec(code)) !== null) {
     imports.push(match[2]);
   }
   return imports;
+}
+
+/**
+ * 拓扑排序依赖组件
+ * 确保被依赖的组件在依赖它的组件之前定义
+ */
+function topologicalSort(dependencies: Record<string, string>): string[] {
+  const graph = new Map<string, string[]>();
+  const inDegree = new Map<string, number>();
+
+  // 初始化所有节点
+  for (const name of Object.keys(dependencies)) {
+    graph.set(name, []);
+    inDegree.set(name, 0);
+  }
+
+  // 构建依赖边：如果 A 依赖 B，则 B -> A
+  for (const [name, code] of Object.entries(dependencies)) {
+    const imports = extractImports(code);
+    for (const dep of imports) {
+      if (dependencies[dep]) {
+        // dep 被 name 依赖，所以 dep 要先定义
+        graph.get(dep)!.push(name);
+        inDegree.set(name, (inDegree.get(name) || 0) + 1);
+      }
+    }
+  }
+
+  // Kahn's algorithm
+  const queue: string[] = [];
+  const result: string[] = [];
+
+  // 找出所有入度为 0 的节点（没有依赖其他组件）
+  for (const [name, degree] of inDegree) {
+    if (degree === 0) {
+      queue.push(name);
+    }
+  }
+
+  while (queue.length > 0) {
+    const node = queue.shift()!;
+    result.push(node);
+
+    for (const neighbor of graph.get(node) || []) {
+      const newDegree = (inDegree.get(neighbor) || 0) - 1;
+      inDegree.set(neighbor, newDegree);
+      if (newDegree === 0) {
+        queue.push(neighbor);
+      }
+    }
+  }
+
+  // 如果有循环依赖，可能有节点未被处理，添加剩余节点
+  for (const name of Object.keys(dependencies)) {
+    if (!result.includes(name)) {
+      result.push(name);
+    }
+  }
+
+  return result;
 }
 
 interface ReactCodePreviewProps {
@@ -165,12 +231,19 @@ export function ReactCodePreview({
         'props["data-layer-id"]'
       );
 
-      // 6. 处理依赖组件
+      // 6. 处理依赖组件（按拓扑排序，被依赖的组件先定义）
       let dependencyCode = "";
       const depKeys = Object.keys(dependencies);
       console.log("[ReactCodePreview] Processing dependencies:", depKeys);
 
-      for (const [depName, depCode] of Object.entries(dependencies)) {
+      // 构建依赖图并拓扑排序
+      const sortedDeps = topologicalSort(dependencies);
+      console.log("[ReactCodePreview] Sorted dependencies:", sortedDeps);
+
+      for (const depName of sortedDeps) {
+        const depCode = dependencies[depName];
+        if (!depCode) continue;
+
         let depProcessed = normalizeAssetPaths(depCode);
         // 移除 import
         depProcessed = depProcessed.replace(

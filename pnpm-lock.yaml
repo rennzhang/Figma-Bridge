@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  react-live@4.1.8:
+    hash: ibg7c6tewr7pmv5ct7ztflchxi
+    path: patches/react-live@4.1.8.patch
+
 importers:
 
   .: {}
@@ -145,7 +150,7 @@ importers:
         version: 16.4.1(i18next@25.7.2(typescript@5.9.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.2)
       react-live:
         specifier: ^4.1.8
-        version: 4.1.8(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 4.1.8(patch_hash=ibg7c6tewr7pmv5ct7ztflchxi)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react-resizable-panels:
         specifier: ^3.0.6
         version: 3.0.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -5664,7 +5669,7 @@ snapshots:
       react-dom: 18.3.1(react@18.3.1)
       typescript: 5.9.2
 
-  react-live@4.1.8(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  react-live@4.1.8(patch_hash=ibg7c6tewr7pmv5ct7ztflchxi)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       prism-react-renderer: 2.4.1(react@18.3.1)
       react: 18.3.1

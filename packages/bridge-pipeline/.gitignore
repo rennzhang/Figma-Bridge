@@ -1,0 +1,8 @@
+# Build output
+dist/
+
+# Generated output (should go to workspace root)
+dist-react/
+
+# Dependencies
+node_modules/

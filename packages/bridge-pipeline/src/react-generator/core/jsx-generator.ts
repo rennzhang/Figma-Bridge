@@ -7,6 +7,7 @@ import { ReactAstNode } from '../types';
 export interface JsxGeneratorOptions {
     componentName?: string;
     useProps?: boolean;
+    componentImportPath?: string; // Template for import path, e.g. "./${name}"
 }
 
 export class JsxGenerator {
@@ -23,7 +24,7 @@ export class JsxGenerator {
 
         // Wrap in a functional component
         const componentName = options.componentName || 'PageRaw';
-        const componentAst = this.wrapInComponent(jsxAst as t.JSXElement | t.JSXFragment, componentName, options.useProps);
+        const componentAst = this.wrapInComponent(jsxAst as t.JSXElement | t.JSXFragment, componentName, options.useProps, options.componentImportPath);
 
         // Generate code
         const output = generate(componentAst, {
@@ -32,7 +33,7 @@ export class JsxGenerator {
         return output.code;
     }
 
-    private wrapInComponent(jsxElement: t.JSXElement | t.JSXFragment, componentName: string, useProps = false): t.File {
+    private wrapInComponent(jsxElement: t.JSXElement | t.JSXFragment, componentName: string, useProps = false, componentImportPath?: string): t.File {
         const params = useProps ? [t.identifier('props')] : [];
 
         const functionDeclaration = t.exportNamedDeclaration(
@@ -55,9 +56,17 @@ export class JsxGenerator {
 
         // Dynamic Component Imports
         this.usedComponents.forEach(compName => {
+            // If componentImportPath is provided (e.g. "./${name}"), replace ${name} with actual name
+            // Otherwise default to local "./components/${name}" structure (for Page.tsx)
+            let importPath = `./components/${compName}`;
+
+            if (componentImportPath) {
+                importPath = componentImportPath.replace('${name}', compName);
+            }
+
             imports.push(t.importDeclaration(
                 [t.importSpecifier(t.identifier(compName), t.identifier(compName))],
-                t.stringLiteral(`./components/${compName}`)
+                t.stringLiteral(importPath)
             ));
         });
 
@@ -138,7 +147,9 @@ export class JsxGenerator {
 
             if (typeof value === 'string') {
                 jsxValue = t.stringLiteral(value);
-                if (key === 'style') {
+                // Handle style and style variant props (style, style2, style3, etc.)
+                // These contain CSS strings that must be converted to JS objects for React
+                if (key === 'style' || /^style\d+$/.test(key)) {
                     const styleObj = this.parseStyleString(value);
                     jsxValue = t.jsxExpressionContainer(styleObj);
                 }

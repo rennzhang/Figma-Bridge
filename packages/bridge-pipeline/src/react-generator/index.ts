@@ -60,7 +60,7 @@ export async function generateReact(options: GenerateOptions) {
 
     // 2. Parse (A-Layer)
     const parser = new HtmlParser();
-    const ast = parser.parse(html); // Note: this returns parse5 Document
+    const ast = await parser.parse(html); // Note: this returns parse5 Document
 
 
 
@@ -81,6 +81,21 @@ export async function generateReact(options: GenerateOptions) {
             const { ComponentExtractor } = require('./core/component-extractor');
             const extractor = new ComponentExtractor(ast); // Note: Extractor holds reference to ast
             const candidates = extractor.extract();
+
+            // Deduplicate component names (add hash suffix if duplicated)
+            const nameCount = new Map<string, number>();
+            for (const comp of candidates) {
+                const count = nameCount.get(comp.name) || 0;
+                nameCount.set(comp.name, count + 1);
+            }
+
+            for (const comp of candidates) {
+                const count = nameCount.get(comp.name) || 0;
+                if (count > 1) {
+                    // Append short hash to deduplicate
+                    comp.name = `${comp.name}_${comp.hash.substring(0, 4)}`;
+                }
+            }
 
             // 1. Write Report
             const reportPath = path.join(targetDir, 'extraction-report.json');
@@ -105,7 +120,8 @@ export async function generateReact(options: GenerateOptions) {
                 const templateAst = extractor.getComponentTemplate(comp);
                 const compCode = generator.generate(templateAst, {
                     componentName: comp.name,
-                    useProps: true
+                    useProps: true,
+                    componentImportPath: './${name}' // Sibling import for components
                 });
 
                 const compPath = path.join(componentsDir, `${comp.name}.tsx`);

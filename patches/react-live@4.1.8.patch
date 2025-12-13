@@ -1,0 +1,25 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index bb39036602d8f9a364d7212e395dc239b042c60a..198c80d5659c0ee0d9d12054bbcb5a84fa84e0fe 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -140,10 +140,20 @@ import React, { Component } from "react";
+ import { jsx as jsx2 } from "react/jsx-runtime";
+ var errorBoundary = (Element, errorCallback) => {
+   return class ErrorBoundary extends Component {
++    static getDerivedStateFromError() {
++      return { hasError: true };
++    }
++    constructor(props) {
++      super(props);
++      this.state = { hasError: false };
++    }
+     componentDidCatch(error) {
+       errorCallback(error);
+     }
+     render() {
++      if (this.state.hasError) {
++        return null;
++      }
+       return typeof Element === "function" ? /* @__PURE__ */ jsx2(Element, {}) : React.isValidElement(Element) ? Element : null;
+     }
+   };

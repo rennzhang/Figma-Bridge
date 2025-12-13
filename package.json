@@ -11,5 +11,10 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "react-live@4.1.8": "patches/react-live@4.1.8.patch"
+    }
   }
 }

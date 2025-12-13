@@ -1,0 +1,66 @@
+
+
+        <!-- Pattern 1: Repeated Cards (Should be extracted as Multi-Instance Component) -->
+        <div class="card-list">
+            <div class="card p-4 bg-white shadow-lg rounded-lg">
+                <div class="card-header font-bold text-xl">Card Title 1</div>
+                <div class="card-body text-gray-700 mt-2">
+                    <img src="img1.jpg" class="w-full h-32 object-cover">
+                    <p>This is some content for card 1.</p>
+                    <button class="btn bg-blue-500 text-white px-4 py-2 rounded">Action 1</button>
+                </div>
+            </div>
+
+            <div class="card p-4 bg-white shadow-lg rounded-lg">
+                <div class="card-header font-bold text-xl">Card Title 2</div>
+                <div class="card-body text-gray-700 mt-2">
+                    <img src="img2.jpg" class="w-full h-32 object-cover">
+                    <p>This is some content for card 2.</p>
+                    <button class="btn bg-blue-500 text-white px-4 py-2 rounded">Action 2</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pattern 2: Large Unique Section (Should be extracted as Single-Instance Component due to Complexity) -->
+        <!-- Adding enough nodes to exceed complexity threshold of 30 -->
+        <div class="feature-section bg-gray-100 p-8">
+            <h2 class="text-3xl font-bold mb-4">Features</h2>
+            <div class="grid grid-cols-3 gap-4">
+                <div class="feature-item">
+                    <h3>Feature A</h3>
+                    <p>Description A</p>
+                    <ul>
+                        <li>Detail 1</li>
+                        <li>Detail 2</li>
+                        <li>Detail 3</li>
+                    </ul>
+                </div>
+                <div class="feature-item">
+                    <h3>Feature B</h3>
+                    <p>Description B</p>
+                    <ul>
+                        <li>Detail 1</li>
+                        <li>Detail 2</li>
+                        <li>Detail 3</li>
+                    </ul>
+                </div>
+                <div class="feature-item">
+                    <h3>Feature C</h3>
+                    <p>Description C</p>
+                    <ul>
+                        <li>Detail 1</li>
+                        <li>Detail 2</li>
+                        <li>Detail 3</li>
+                    </ul>
+                </div>
+                <!-- More nodes to ensure high complexity -->
+                <div class="feature-footer mt-8">
+                    <p>Footer text line 1</p>
+                    <p>Footer text line 2</p>
+                    <p>Footer text line 3</p>
+                    <button>Read More</button>
+                </div>
+            </div>
+        </div>
+
+    

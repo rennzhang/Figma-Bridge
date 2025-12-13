@@ -40,6 +40,77 @@ function isVisualClass(cls: string): boolean {
     return false;
 }
 
+// Semantic class names that indicate a reusable component
+const SEMANTIC_COMPONENT_PATTERNS = [
+    // UI Components
+    'btn', 'button', 'icon', 'tag', 'badge', 'chip', 'avatar',
+    // Layout Components
+    'nav', 'navbar', 'sidebar', 'header', 'footer', 'menu', 'menubar',
+    'toolbar', 'tab', 'tabs', 'tabbar', 'panel', 'card', 'modal', 'dialog',
+    'popup', 'tooltip', 'dropdown', 'drawer', 'toast',
+    // Form Components
+    'input', 'select', 'checkbox', 'radio', 'switch', 'slider', 'toggle',
+    'form', 'field', 'label',
+    // List Components
+    'item', 'list-item', 'row', 'cell', 'option',
+    // Status Components
+    'status', 'indicator', 'progress', 'loader', 'spinner',
+];
+
+/**
+ * Extract semantic name from class attribute
+ * Returns the first semantic class found, or null
+ */
+function extractSemanticName(classes: string): string | null {
+    if (!classes) return null;
+    const classList = classes.split(/\s+/);
+
+    for (const cls of classList) {
+        // Skip tailwind utility classes
+        if (cls.startsWith('w-[') || cls.startsWith('h-[') ||
+            cls.startsWith('left-[') || cls.startsWith('top-[') ||
+            cls.startsWith('bg-[') || cls.startsWith('text-[') ||
+            cls.startsWith('flex') || cls.startsWith('absolute') ||
+            cls.startsWith('relative') || cls.startsWith('z-[') ||
+            cls.startsWith('gap-[') || cls.startsWith('px-[') ||
+            cls.startsWith('py-[') || cls.startsWith('p-[') ||
+            cls.startsWith('m-[') || cls.startsWith('rounded-[') ||
+            cls.startsWith('overflow-') || cls.startsWith('self-') ||
+            cls.startsWith('grow') || cls.startsWith('shrink') ||
+            cls.startsWith('min-') || cls.startsWith('max-') ||
+            cls.startsWith('basis-') || cls.startsWith('opacity-[') ||
+            cls.startsWith('justify-') || cls.startsWith('items-') ||
+            cls === 'frame' || cls === 'shape' || cls === 'rect' ||
+            cls === 'svg-container' || cls === 'text') {
+            continue;
+        }
+
+        // Check if it's a semantic component name
+        for (const pattern of SEMANTIC_COMPONENT_PATTERNS) {
+            if (cls === pattern || cls.startsWith(pattern + '-') || cls.endsWith('-' + pattern)) {
+                return cls;
+            }
+        }
+
+        // Return any non-utility class as potential semantic name
+        if (!/^[a-z]+-\[/.test(cls) && cls.length > 2) {
+            return cls;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Convert semantic class name to PascalCase component name
+ */
+function semanticToPascalCase(semantic: string): string {
+    return semantic
+        .split(/[-_]/)
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join('');
+}
+
 export class ComponentExtractor {
     private parentMap = new Map<ReactAstNode, ReactAstNode>();
     private hashMap = new Map<ReactAstNode, NodeHash>();
@@ -152,6 +223,12 @@ export class ComponentExtractor {
                         }
                     } else if (current.type === 'text') {
                         componentNode.props[prop.name] = current.value?.trim();
+                    } else if (current.type === 'component' && prop.nodeAttribute) {
+                        // Extract prop from child component
+                        const val = current.props[prop.nodeAttribute];
+                        if (val !== undefined) {
+                            componentNode.props[prop.name] = val;
+                        }
                     }
                 }
             } else if (prop.sourceIndex !== undefined) {
@@ -190,8 +267,22 @@ export class ComponentExtractor {
         // (We use a special key starting with '...' which our JsxGenerator now handles)
         // We create a new props object to ensure order: spread first, then specific overrides
         const originalProps = templateClone.props || {};
+
+        // Build a list of internal prop names that should NOT be spread to DOM
+        // These are generated variant props like className3, style2, text1, src1, etc.
+        const internalPropNames = component.props
+            .filter(p => p.sourcePath && p.sourcePath.length > 0) // Only deep props with numeric suffix
+            .map(p => p.name);
+
+        // Generate spread expression that filters out internal props
+        let spreadValue = 'props';
+        if (internalPropNames.length > 0) {
+            const filterList = internalPropNames.map(n => `"${n}"`).join(',');
+            spreadValue = `Object.fromEntries(Object.entries(props).filter(([k]) => ![${filterList}].includes(k)))`;
+        }
+
         const newProps: Record<string, any> = {
-            '...props': { type: 'expression', value: 'props' },
+            '...props': { type: 'expression', value: spreadValue },
             'data-component-id': component.name
         };
 
@@ -309,12 +400,20 @@ export class ComponentExtractor {
                         }
                     }
 
-                    if (targetNode && targetNode.type === 'element') {
-                        // Direct replacement for attributes
-                        targetNode.props[prop.nodeAttribute] = {
-                            type: 'expression',
-                            value: getPropAccess(prop.name)
-                        };
+                    if (targetNode) {
+                        if (targetNode.type === 'element') {
+                            // Direct replacement for attributes
+                            targetNode.props[prop.nodeAttribute] = {
+                                type: 'expression',
+                                value: getPropAccess(prop.name)
+                            };
+                        } else if (targetNode.type === 'component') {
+                            // Prop bubbling: pass prop to child component
+                            targetNode.props[prop.nodeAttribute] = {
+                                type: 'expression',
+                                value: getPropAccess(prop.name)
+                            };
+                        }
                     }
                 } else {
                     // Node replacement (Text or whole child)
@@ -364,10 +463,29 @@ export class ComponentExtractor {
         this.computeHashes(this.root);
         console.log(`Total unique structure hashes: ${this.structureCounts.size}`);
 
+        // Ensure parents are populated for replacement logic
+        this.populateParents(this.root);
+
         const candidates = this.findCandidates(); // returns { hash, instances, complexity }[]
         console.log(`Found ${candidates.length} candidates. Analyzing props...`);
 
-        const extractedComponents = candidates.map((c, index) => this.analyzeCandidate(c, index));
+        const extractedComponents: ExtractedComponent[] = [];
+
+        // Incremental Extraction: Bottom-Up
+        for (let i = 0; i < candidates.length; i++) {
+            const candidate = candidates[i];
+
+            // 1. Analyze (on the potentially modified AST)
+            // Because we replaced children with Components in previous iterations,
+            // this analysis will see Component nodes and use the new Prop Bubbling logic.
+            const extracted = this.analyzeCandidate(candidate, i);
+            extractedComponents.push(extracted);
+
+            // 2. Replace immediately so subsequent (larger) components see the change
+            for (const instance of extracted.instances) {
+                this.replaceInstanceWithComponent(instance, extracted);
+            }
+        }
 
         return extractedComponents;
     }
@@ -478,6 +596,71 @@ export class ComponentExtractor {
                         }
                     } else if (child.type === 'element') {
                         findAndAnalyzeDeepVariance(child, currentPath);
+                    } else if (child.type === 'component') {
+                        // Analyze props of the child component
+                        const allProps = new Set<string>();
+                        // Collect all props present on the template component
+                        Object.keys(child.props || {}).forEach(k => allProps.add(k));
+
+                        allProps.forEach(propName => {
+                            if (propName === 'data-component-id') return;
+                            if (propName.startsWith('...')) return; // ignore spread
+
+                            const values = new Set<string>();
+                            let missingInSome = false;
+
+                            instances.forEach(inst => {
+                                let current = inst;
+                                let valid = true;
+                                for (const p of path) {
+                                    if (current.type === 'element' && current.children && current.children[p]) {
+                                        current = current.children[p];
+                                    } else {
+                                        valid = false;
+                                        break;
+                                    }
+                                }
+
+                                // Navigate one more step to the child component
+                                if (valid && current.type === 'element' && current.children[idx]) {
+                                    const target = current.children[idx];
+                                    if (target.type === 'component') {
+                                        const val = target.props[propName];
+                                        let valStr = '';
+                                        if (val && typeof val === 'object' && val.type === 'expression') {
+                                            valStr = val.value;
+                                        } else {
+                                            valStr = String(val);
+                                        }
+
+                                        if (val !== undefined) values.add(valStr);
+                                        else missingInSome = true;
+                                    } else {
+                                        // Should not happen if structural hash matches
+                                        // But technically possible if collision?
+                                        missingInSome = true;
+                                    }
+                                } else {
+                                    missingInSome = true;
+                                }
+                            });
+
+
+                            if (values.size > 1 || (values.size === 1 && missingInSome)) {
+                                // Found variance in child component prop!
+                                const propIndex = props.length + 1;
+                                const safePropName = propName.replace(/[^a-zA-Z0-9]/g, '');
+                                const name = `${safePropName}${propIndex}`;
+
+                                props.push({
+                                    name,
+                                    type: 'string',
+                                    isOptional: missingInSome,
+                                    sourcePath: currentPath,
+                                    nodeAttribute: propName
+                                });
+                            }
+                        });
                     }
                 });
             }
@@ -539,8 +722,19 @@ export class ComponentExtractor {
             }
         }
 
+        // 5. Generate Component Name (Semantic or Hash-based)
+        let componentName: string;
+        const templateClasses = template.type === 'element' ? (template.props['class'] || '') : '';
+        const semanticName = extractSemanticName(templateClasses);
+
+        if (semanticName) {
+            componentName = semanticToPascalCase(semanticName);
+        } else {
+            componentName = `Component_${candidate.hash}`;
+        }
+
         return {
-            name: `Component_${candidate.hash}`,
+            name: componentName,
             hash: candidate.hash,
             template,
             props,
@@ -573,7 +767,9 @@ export class ComponentExtractor {
             const visualFeatures = this.extractVisualFeatures(classes);
 
             // 提取资源路径特征（用于区分使用不同图片/SVG的元素）
-            const assetFeatures = this.extractAssetFeatures(node);
+            // UPDATE: We remove specific asset filenames from structure hash to allow reusing components 
+            // that only differ by image source.
+            // const assetFeatures = this.extractAssetFeatures(node);
 
             // Process children
             let childStructureStr = '';
@@ -593,9 +789,9 @@ export class ComponentExtractor {
                 }
             });
 
-            // Structure Hash: Tag + VisualFeatures + AssetFeatures + ChildrenTopology
-            // 加入视觉特征和资源特征避免样式/资源差异大的元素被错误合并
-            const structureInput = `${tagName}|${visualFeatures}|${assetFeatures}|(${childStructureStr})`;
+            // Structure Hash: Tag + ChildrenTopology
+            // Removed assetFeatures AND visualFeatures so Card(red) and Card(blue) have SAME structure hash.
+            const structureInput = `${tagName}|(${childStructureStr})`;
             const structureHash = crypto.createHash('md5').update(structureInput).digest('hex').substring(0, 8);
 
             // Content Hash: StructureHASH + Props + ChildrenContent
@@ -605,6 +801,7 @@ export class ComponentExtractor {
                 .sort()
                 .join(';');
 
+            // We include visualFeatures (classes) in contentHash so they are detected as variants
             const contentInput = `${structureHash}|${classes}|${propsStr}|[${childContentStr}]`;
             const contentHash = crypto.createHash('md5').update(contentInput).digest('hex').substring(0, 8);
 
@@ -633,49 +830,8 @@ export class ComponentExtractor {
      * 用于区分结构相似但样式差异明显的元素
      */
     private extractVisualFeatures(classes: string): string {
-        const features: string[] = [];
-
-        // 提取文字大小 (text-[Xpx])
-        const textSizeMatch = classes.match(/text-\[(\d+)px\]/);
-        if (textSizeMatch) {
-            features.push(`ts:${textSizeMatch[1]}`);
-        }
-
-        // 提取文字颜色 (text-[rgba(...)])
-        const textColorMatch = classes.match(/text-\[(rgba?\([^)]+\))\]/);
-        if (textColorMatch) {
-            // 简化颜色表示：只取 RGB 主要值
-            const colorStr = textColorMatch[1];
-            const rgbMatch = colorStr.match(/rgba?\((\d+),(\d+),(\d+)/);
-            if (rgbMatch) {
-                features.push(`tc:${rgbMatch[1]}-${rgbMatch[2]}-${rgbMatch[3]}`);
-            }
-        }
-
-        // 提取背景色 (bg-[rgba(...)] 或 bg-[#...])
-        const bgColorMatch = classes.match(/bg-\[(rgba?\([^)]+\)|#[a-fA-F0-9]+)\]/);
-        if (bgColorMatch) {
-            const colorStr = bgColorMatch[1];
-            if (colorStr.startsWith('#')) {
-                features.push(`bg:${colorStr}`);
-            } else {
-                const rgbMatch = colorStr.match(/rgba?\((\d+),(\d+),(\d+)/);
-                if (rgbMatch) {
-                    features.push(`bg:${rgbMatch[1]}-${rgbMatch[2]}-${rgbMatch[3]}`);
-                }
-            }
-        }
-
-        // 提取字重 (font-bold, font-medium, font-normal)
-        if (classes.includes('font-bold')) {
-            features.push('fw:bold');
-        } else if (classes.includes('font-medium')) {
-            features.push('fw:medium');
-        } else if (classes.includes('font-normal')) {
-            features.push('fw:normal');
-        }
-
-        return features.join('|');
+        // ... implementation ...
+        return ''; // Unused now in structure hash
     }
 
     /**
@@ -683,59 +839,33 @@ export class ComponentExtractor {
      * 用于区分结构相似但使用不同图片/SVG的元素
      */
     private extractAssetFeatures(node: ReactAstNode): string {
-        const features: string[] = [];
-
-        // 收集当前节点及其直接子节点的资源路径
-        const collectAssets = (n: ReactAstNode, depth: number) => {
-            if (depth > 2) return; // 只检查前两层
-
-            if (n.type === 'element') {
-                // 检查 src 属性（img 标签）
-                const src = n.props['src'];
-                if (src && typeof src === 'string') {
-                    // 提取文件名作为特征（不包含路径和扩展名）
-                    const filename = src.split('/').pop()?.replace(/\.[^.]+$/, '') || '';
-                    if (filename) {
-                        features.push(`src:${filename}`);
-                    }
-                }
-
-                // 检查 style 中的 backgroundImage
-                const style = n.props['style'];
-                if (style && typeof style === 'string') {
-                    const bgMatch = style.match(/url\(['"]?([^'")\s]+)['"]?\)/);
-                    if (bgMatch) {
-                        const bgFilename = bgMatch[1].split('/').pop()?.replace(/\.[^.]+$/, '') || '';
-                        if (bgFilename) {
-                            features.push(`bg:${bgFilename}`);
-                        }
-                    }
-                }
-
-                // 递归检查子节点
-                if (n.children) {
-                    n.children.forEach(child => collectAssets(child, depth + 1));
-                }
-            }
-        };
-
-        collectAssets(node, 0);
-        return features.sort().join('|');
+        // ... implementation ...
+        return '';
     }
 
     private findCandidates() {
         const candidates: { hash: string, instances: ReactAstNode[], complexity: number }[] = [];
 
-        for (const [hash, instances] of this.structureCounts.entries()) {
-            if (instances.length < 2) continue;
+        // 组件提取策略：
+        // - 多实例组件（instanceCount >= 2）：为了代码复用，即使小组件也值得提取
+        // - 单实例组件：不提取，保持内联在 Page 中，避免过度碎片化
 
+        for (const [hash, instances] of this.structureCounts.entries()) {
+            // 单实例：不提取，无复用价值
+            if (instances.length < 2) {
+                continue;
+            }
+
+            // 多实例：提取为组件以实现复用
             const complexity = this.hashMap.get(instances[0])!.complexity;
-            // Filter trivial nodes
+            // 过滤过于简单的节点（如单个 div 包裹）
             if (complexity < 3) continue;
 
             candidates.push({ hash, instances, complexity });
         }
 
-        return candidates.sort((a, b) => b.complexity - a.complexity);
+        // 按复杂度升序排序（Bottom-Up）
+        // 确保小组件先被提取，大组件后提取时能看到已替换的子组件
+        return candidates.sort((a, b) => a.complexity - b.complexity);
     }
 }

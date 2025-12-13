@@ -1,4 +1,4 @@
-import * as parse5 from 'parse5';
+import type * as parse5 from 'parse5';
 import { ReactAstNode } from '../types';
 
 export class HtmlParser {
@@ -6,7 +6,11 @@ export class HtmlParser {
      * Parse HTML string into a simplified React-ready AST
      * @param html Raw HTML content
      */
-    public parse(html: string): ReactAstNode {
+    public async parse(html: string): Promise<ReactAstNode> {
+        // Dynamic import for ESM compatibility
+        // Bypass ts-node transpilation of dynamic import which converts it to require()
+        const parse5 = await (new Function('return import("parse5")')()) as typeof import('parse5');
+
         // Parse the full document
         const document = parse5.parse(html);
 
