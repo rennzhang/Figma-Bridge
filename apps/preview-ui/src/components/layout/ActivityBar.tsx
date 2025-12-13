@@ -8,10 +8,8 @@ import {
 import { cn } from "@/lib/utils";
 import {
   Layers,
-  Code2,
   Settings,
   SplitSquareHorizontal,
-  FileCode2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -50,11 +48,6 @@ export function ActivityBar({
       id: "react-compare",
       icon: SplitSquareHorizontal,
       label: "Verification",
-    },
-    {
-      id: "dsl",
-      icon: Code2,
-      label: t("translations.sidebar.dsl"),
     },
   ];
 

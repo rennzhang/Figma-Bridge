@@ -14,7 +14,6 @@ import { PreviewArea } from "@/components/features/PreviewArea";
 import { LayerTree } from "@/components/features/LayerTree";
 import { FileExplorer } from "@/components/features/FileExplorer";
 import { SettingsView } from "@/components/features/SettingsView";
-import { DslSidebar, DslContent } from "@/components/features/DslView";
 import { useTranslation } from "react-i18next";
 import { FilesView } from "@/components/features/FilesView";
 import { VerificationWorkbench } from "@/components/features/VerificationWorkbench";
@@ -32,11 +31,6 @@ function AppContent() {
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [files, setFiles] = useState<any[]>([]);
   const { t } = useTranslation();
-
-  // DSL State
-  const [dslFiles, setDslFiles] = useState<string[]>([]);
-  const [selectedDslFile, setSelectedDslFile] = useState<string | null>(null);
-  const [loadingDsl, setLoadingDsl] = useState(false);
 
   // Determine current view from path
   const currentView = location.pathname.substring(1) || "layers";
@@ -77,15 +71,6 @@ function AppContent() {
           }
         })
         .catch((err) => console.error("Failed to load project files", err));
-    } else if (currentView === "dsl") {
-      setLoadingDsl(true);
-      fetch("/api/dsl/files")
-        .then((res) => res.json())
-        .then((data: { name: string }[]) =>
-          setDslFiles(data.map((d) => d.name))
-        )
-        .catch((err) => console.error("Failed to load DSL files", err))
-        .finally(() => setLoadingDsl(false));
     }
   }, [currentView]);
 
@@ -100,10 +85,6 @@ function AppContent() {
 
   const filteredFiles = files.filter((file: any) =>
     file.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const filteredDslFiles = dslFiles.filter((file) =>
-    file.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const filteredProjectFiles = projectFiles.filter((file) =>
@@ -144,21 +125,6 @@ function AppContent() {
             </div>
           </Sidebar>
         );
-      case "dsl":
-        return (
-          <Sidebar
-            title={t("translations.sidebar.dslFiles")}
-            onCollapse={onCollapse}
-            hideHeader
-          >
-            <DslSidebar
-              files={searchQuery ? filteredDslFiles : dslFiles}
-              selectedFile={selectedDslFile}
-              onSelect={setSelectedDslFile}
-              loading={loadingDsl}
-            />
-          </Sidebar>
-        );
       case "settings":
         return (
           <Sidebar
@@ -181,10 +147,6 @@ function AppContent() {
   const renderContent = () => {
     if (currentView === "settings") {
       return <SettingsView />;
-    }
-
-    if (currentView === "dsl") {
-      return <DslContent selectedFile={selectedDslFile} />;
     }
 
     if (currentView === "react-compare") {
@@ -234,9 +196,6 @@ function AppContent() {
     if (currentView === "settings") {
       return <Header title="设置" />;
     }
-    if (currentView === "dsl") {
-      return <Header title="DSL 对比" />;
-    }
     return <Header title={t(`translations.sidebar.${currentView}`)} />;
   };
 
@@ -264,7 +223,6 @@ export default function App() {
               <Route path="/" element={<Navigate to="/layers" replace />} />
               <Route path="/layers" element={<AppContent />} />
               <Route path="/react-compare" element={<AppContent />} />
-              <Route path="/dsl" element={<AppContent />} />
               <Route path="/settings" element={<AppContent />} />
               <Route path="*" element={<Navigate to="/layers" replace />} />
             </Routes>

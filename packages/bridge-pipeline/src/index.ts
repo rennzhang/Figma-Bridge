@@ -4,7 +4,6 @@ export { compositionToIR } from './pipeline/ir';
 export { normalizeComposition } from './utils/normalize';
 export { normalizeHtml } from './utils/htmlPost';
 export { extractFontsFromComposition, FontCollector } from './utils/fonts';
-export { dslHtmlToComposition } from './utils/dslToComposition';
 
 // Export config types and utilities
 export type {

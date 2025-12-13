@@ -1147,50 +1147,6 @@ app.get('/api/languages/:code', (req, res) => {
   }
 });
 
-app.get('/api/dsl/files', (_req, res) => {
-  try {
-    const { listDslEntries } = require('./utils/dsl');
-    const entries = listDslEntries();
-    res.json(entries);
-  } catch (e: any) {
-    res.status(500).json({ error: String(e?.message || e) });
-  }
-});
-
-app.get('/api/dsl/:name', (req, res) => {
-  try {
-    const { loadDslEntry, readDslHtml } = require('./utils/dsl');
-    const name = path.basename(req.params.name);
-    const entry = loadDslEntry(name);
-    const content = readDslHtml(entry);
-    res.json({ content, filename: name, baseHref: entry.baseHref });
-  } catch (e: any) {
-    res.status(404).json({ error: String(e?.message || e) });
-  }
-});
-
-app.post('/api/dsl/composition', async (req, res) => {
-  try {
-    const { html, filename } = req.body;
-    if (!html || typeof html !== 'string') {
-      return res.status(400).json({ error: 'HTML content required' });
-    }
-    const { dslHtmlToComposition } = require('figma-html-bridge');
-    const { loadDslEntry } = require('./utils/dsl');
-
-    let basePath: string | undefined;
-    if (filename && typeof filename === 'string') {
-      const entry = loadDslEntry(filename);
-      basePath = entry.basePath;
-    }
-
-    const composition = dslHtmlToComposition(html, basePath);
-    res.json({ composition });
-  } catch (e: any) {
-    res.status(500).json({ error: String(e?.message || e) });
-  }
-});
-
 app.post('/api/generate', async (req, res) => {
   const { mode = 'component', outputPath } = req.body || {};
 
