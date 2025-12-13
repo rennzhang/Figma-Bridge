@@ -138,7 +138,7 @@ export function ReactProjectPreview({ onReady }: ReactProjectPreviewProps) {
 
   if (status.status === "stopped" || status.status === "error") {
     return (
-      <div className="react-project-preview-stopped flex h-full flex-col items-center justify-center bg-muted/10 p-8">
+      <div className="react-project-preview-stopped flex h-full flex-col items-center justify-center bg-preview p-8">
         <div className="react-project-preview-icon mb-6 rounded-full bg-primary/10 p-6">
           <Play className="h-12 w-12 text-primary" />
         </div>
@@ -167,7 +167,7 @@ export function ReactProjectPreview({ onReady }: ReactProjectPreviewProps) {
 
   if (status.status === "starting") {
     return (
-      <div className="react-project-preview-starting flex h-full flex-col items-center justify-center bg-muted/10 p-8">
+      <div className="react-project-preview-starting flex h-full flex-col items-center justify-center bg-preview p-8">
         <Loader2 className="mb-6 h-12 w-12 animate-spin text-primary" />
         <h3 className="react-project-preview-title mb-2 text-xl font-semibold text-foreground">
           正在启动...

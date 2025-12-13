@@ -351,7 +351,7 @@ function buildViewportWrapper(
     <meta charset="utf-8" />
     <title>Bridge Preview</title>
 ${headLinks}    <base href="/">
-    <link rel="stylesheet" href="/preview/styles.css"/>
+    <link rel="stylesheet" href="/preview/styles.css?t=${Date.now()}"/>
     <style>${viewportStyles}</style>
   </head>
   <body>

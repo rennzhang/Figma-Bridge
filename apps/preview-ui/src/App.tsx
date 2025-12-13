@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 
 function AppContent() {
-  const { state, connected, selectedLayerId, setSelectedLayerId } =
+  const { state, connected, selectedLayerId, setSelectedLayerId, refresh } =
     usePreview();
   const location = useLocation();
   const navigate = useNavigate();
@@ -175,6 +175,8 @@ function AppContent() {
         debugCss={state.debugCss}
         baseWidth={state.baseWidth}
         baseHeight={state.baseHeight}
+        onRefresh={refresh}
+        selectedLayerId={selectedLayerId}
       />
     );
   };

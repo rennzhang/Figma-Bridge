@@ -1,4 +1,5 @@
 import { generateReact } from './react-generator';
+import { verify } from './verify';
 import path from 'path';
 
 const args = process.argv.slice(2);
@@ -8,7 +9,26 @@ const command = args[0];
 // Usage: ts-node src/cli.ts raw --input <path> --output <path>
 
 async function main() {
-    if (command === 'raw' || command === 'project') {
+    if (command === 'verify') {
+        const inputIdx = args.indexOf('--input');
+        const projectIdx = args.indexOf('--project');
+
+        const input = inputIdx > -1 ? args[inputIdx + 1] : './output/index.html';
+        const project = projectIdx > -1 ? args[projectIdx + 1] : './dist-react';
+
+        const absoluteInput = path.resolve(process.cwd(), input);
+        const absoluteProject = path.resolve(process.cwd(), project);
+
+        try {
+            await verify({
+                inputPath: absoluteInput,
+                projectPath: absoluteProject
+            });
+        } catch (e) {
+            console.error('Verification failed:', e);
+            process.exit(1);
+        }
+    } else if (command === 'raw' || command === 'project') {
         const inputIdx = args.indexOf('--input');
         const outputIdx = args.indexOf('--output');
 

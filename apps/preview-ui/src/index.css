@@ -29,6 +29,8 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    /* 预览区域专用背景色 - 浅色模式下为浅灰色 */
+    --preview-bg: 0 0% 94%;
   }
 
   .dark {
@@ -56,6 +58,8 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    /* 预览区域专用背景色 - 深色模式下为深灰色，比页面底色明显更亮 */
+    --preview-bg: 0 0% 14%;
   }
 }
 
@@ -65,5 +69,12 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* 预览区域背景色工具类 */
+@layer utilities {
+  .bg-preview {
+    background-color: hsl(var(--preview-bg));
   }
 }

@@ -47,4 +47,5 @@ CLAUDE.local.md
 CLAUDE.md
 .claude/
 .agent/
-dist-react/
+packages/bridge-pipeline/dist-react
+dist-react

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Minus, Plus, RotateCcw } from "lucide-react";
+import { LayoutGrid, Minus, Plus, RotateCcw, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -20,6 +20,9 @@ interface PreviewAreaProps {
   baseHeight?: number;
   className?: string;
   hideToolbar?: boolean;
+  onRefresh?: () => void;
+  /** 当前选中的图层 ID，用于高亮显示 */
+  selectedLayerId?: string | null;
 }
 
 export function PreviewArea({
@@ -30,6 +33,8 @@ export function PreviewArea({
   baseHeight,
   className,
   hideToolbar,
+  onRefresh,
+  selectedLayerId,
 }: PreviewAreaProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { t } = useTranslation();
@@ -128,6 +133,53 @@ export function PreviewArea({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [html, debugHtml, debugCss, showGrid]);
 
+  // 高亮选中图层的 useEffect
+  useEffect(() => {
+    if (!iframeRef.current) return;
+    const doc = iframeRef.current.contentDocument;
+    if (!doc) return;
+
+    const HIGHLIGHT_STYLE_ID = "bridge-layer-highlight-style";
+    const HIGHLIGHT_CLASS = "bridge-layer-highlighted";
+
+    // 移除旧的高亮样式
+    const existingStyle = doc.getElementById(HIGHLIGHT_STYLE_ID);
+    if (existingStyle) {
+      existingStyle.remove();
+    }
+
+    // 移除旧的高亮 class
+    const oldHighlighted = doc.querySelectorAll(`.${HIGHLIGHT_CLASS}`);
+    oldHighlighted.forEach((el) => el.classList.remove(HIGHLIGHT_CLASS));
+
+    // 如果没有选中图层，退出
+    if (!selectedLayerId) return;
+
+    // 查找选中的元素
+    const targetElement = doc.querySelector(
+      `[data-layer-id="${selectedLayerId}"]`
+    );
+    if (!targetElement) return;
+
+    // 添加高亮 class
+    targetElement.classList.add(HIGHLIGHT_CLASS);
+
+    // 注入高亮样式
+    const styleEl = doc.createElement("style");
+    styleEl.id = HIGHLIGHT_STYLE_ID;
+    styleEl.textContent = `
+      .${HIGHLIGHT_CLASS} {
+        outline: 2px solid #ef4444 !important;
+        outline-offset: 1px !important;
+        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2) !important;
+      }
+    `;
+    doc.head.appendChild(styleEl);
+
+    // 滚动到高亮元素（可选）
+    targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [selectedLayerId, html]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -219,7 +271,7 @@ export function PreviewArea({
   return (
     <div
       className={cn(
-        "flex h-full flex-col bg-gray-100 dark:bg-gray-900",
+        "preview-area flex h-full flex-col bg-preview",
         className
       )}
     >
@@ -231,39 +283,17 @@ export function PreviewArea({
                 {baseWidth} x {baseHeight}
               </span>
             )}
-            {/* Zoom Controls */}
-            <div className="flex items-center gap-1 bg-muted/50 rounded-md p-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => adjustScale(-0.1)}
-              >
-                <Minus className="h-3 w-3" />
-              </Button>
-              <span className="text-xs w-8 text-center">
-                {Math.round(scaleDisplay * 100)}%
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => adjustScale(0.1)}
-              >
-                <Plus className="h-3 w-3" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 ml-1"
-                onClick={resetView}
-                title="Reset View"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </Button>
-            </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={onRefresh}
+              title={t("Refresh Data")}
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -288,8 +318,8 @@ export function PreviewArea({
       <div
         ref={containerRef}
         className={cn(
-          "flex-1 overflow-hidden relative cursor-grab active:cursor-grabbing",
-          isFixedSize ? "" : "bg-white"
+          "preview-container flex-1 overflow-hidden relative cursor-grab active:cursor-grabbing",
+          isFixedSize ? "" : "bg-background"
         )}
         style={{ touchAction: "none" }}
         onMouseDown={onMouseDown}
@@ -302,8 +332,8 @@ export function PreviewArea({
         <div
           ref={contentRef}
           className={cn(
-            "absolute origin-center",
-            isFixedSize ? "shadow-sm bg-white" : "w-full h-full"
+            "preview-content absolute origin-center",
+            isFixedSize ? "shadow-sm bg-background" : "w-full h-full"
           )}
           style={{
             width: isFixedSize ? baseWidth : "100%",

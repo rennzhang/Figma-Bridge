@@ -221,7 +221,7 @@ export function ReactCodePreview({
 
   if (loading) {
     return (
-      <div className="react-code-preview-loading flex h-full items-center justify-center bg-muted/10">
+      <div className="react-code-preview-loading flex h-full items-center justify-center bg-preview">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
@@ -310,54 +310,87 @@ export function PagePreview({
   className,
 }: PagePreviewProps) {
   const [dependencies, setDependencies] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 检查代码中是否有组件导入，如果有则初始状态为 loading
+  const hasImports = useMemo(() => {
+    if (!code) return false;
+    return extractImports(code).length > 0;
+  }, [code]);
+
+  const [loading, setLoading] = useState(true); // 初始为 true，等待依赖加载
 
   // 提取并加载依赖组件
   useEffect(() => {
-    if (!code) return;
+    if (!code) {
+      setLoading(false);
+      return;
+    }
 
     let isMounted = true;
-    setLoading(true);
     setError(null);
+    setDependencies({}); // 重置依赖
+
+    const imports = extractImports(code);
+
+    // 如果没有导入，直接设置 loading 为 false
+    if (imports.length === 0) {
+      console.log("[PagePreview] No component imports found");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
 
     const loadAllDependencies = async () => {
       try {
         const loadedDeps: Record<string, string> = {};
         const visited = new Set<string>();
-        const queue: string[] = extractImports(code);
+        let queue: string[] = [...imports];
 
         while (queue.length > 0) {
-          const componentName = queue.shift()!;
-          if (visited.has(componentName)) continue;
-          visited.add(componentName);
+          // Filter unique unvisited components for this batch
+          const batch = Array.from(new Set(queue)).filter(
+            (c) => !visited.has(c)
+          );
+          // Clear queue for next generation of imports
+          queue = [];
 
-          const path = `src/generated/components/${componentName}.tsx`;
-          console.log(`[PagePreview] Loading: ${apiPrefix}/${path}`);
+          if (batch.length === 0) break;
 
-          try {
-            const res = await fetch(`${apiPrefix}/${path}`);
-            if (!res.ok) {
-              console.warn(
-                `[PagePreview] Failed to load ${componentName}: ${res.status}`
-              );
-              continue;
-            }
-            const data = await res.json();
-            const content = data.content;
+          // Mark current batch as visited
+          batch.forEach((c) => visited.add(c));
 
-            loadedDeps[componentName] = content;
+          console.log(`[PagePreview] Loading batch: ${batch.join(", ")}`);
 
-            // Extract imports from this component's code and add to queue
-            const nestedImports = extractImports(content);
-            for (const imp of nestedImports) {
-              if (!visited.has(imp)) {
-                queue.push(imp);
+          await Promise.all(
+            batch.map(async (componentName) => {
+              const path = `src/generated/components/${componentName}.tsx`;
+
+              try {
+                const res = await fetch(`${apiPrefix}/${path}`);
+                if (!res.ok) {
+                  console.warn(
+                    `[PagePreview] Failed to load ${componentName}: ${res.status}`
+                  );
+                  return;
+                }
+                const data = await res.json();
+                const content = data.content;
+
+                loadedDeps[componentName] = content;
+
+                // Extract imports from this component's code and add to queue
+                const nestedImports = extractImports(content);
+                queue.push(...nestedImports);
+              } catch (err) {
+                console.error(
+                  `[PagePreview] Error loading ${componentName}`,
+                  err
+                );
               }
-            }
-          } catch (err) {
-            console.error(`[PagePreview] Error loading ${componentName}`, err);
-          }
+            })
+          );
         }
 
         if (isMounted) {

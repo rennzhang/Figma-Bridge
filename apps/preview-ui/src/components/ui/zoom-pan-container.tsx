@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw, Maximize, Scan } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export interface Transform {
@@ -63,6 +63,7 @@ export interface ZoomPanContainerRef {
   getTransform: () => Transform;
   setTransform: (t: Transform) => void;
   reset: () => void;
+  fitToScreen: () => void;
 }
 
 interface ZoomPanContainerProps {
@@ -76,266 +77,308 @@ interface ZoomPanContainerProps {
   sensitivity?: number;
 }
 
-export const ZoomPanContainer = forwardRef<ZoomPanContainerRef, ZoomPanContainerProps>(
-  function ZoomPanContainer(
-    {
-      children,
-      className,
-      contentClassName,
-      initialTransform = { x: 0, y: 0, scale: 1 },
-      onTransformChange,
-      minScale = 0.1,
-      maxScale = 10,
-      sensitivity = 0.003,
-    },
-    ref
-  ) {
-    const { t } = useTranslation();
-    const containerRef = useRef<HTMLDivElement>(null);
-    const contentRef = useRef<HTMLDivElement>(null);
-    const instanceId = useRef({});
+export const ZoomPanContainer = forwardRef<
+  ZoomPanContainerRef,
+  ZoomPanContainerProps
+>(function ZoomPanContainer(
+  {
+    children,
+    className,
+    contentClassName,
+    initialTransform = { x: 0, y: 0, scale: 1 },
+    onTransformChange,
+    minScale = 0.1,
+    maxScale = 10,
+    sensitivity = 0.003,
+  },
+  ref
+) {
+  const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const instanceId = useRef({});
 
-    // 同步组上下文
-    const syncGroup = useContext(SyncGroupContext);
+  // 同步组上下文
+  const syncGroup = useContext(SyncGroupContext);
 
-    // 内部 transform 状态
-    const transformRef = useRef<Transform>(
-      syncGroup ? { ...syncGroup.transform.current } : { ...initialTransform }
-    );
-    const isDragging = useRef(false);
-    const dragStart = useRef({ x: 0, y: 0 });
+  // 内部 transform 状态
+  const transformRef = useRef<Transform>(
+    syncGroup ? { ...syncGroup.transform.current } : { ...initialTransform }
+  );
+  const isDragging = useRef(false);
+  const dragStart = useRef({ x: 0, y: 0 });
 
-    // 显示缩放百分比
-    const [displayScale, setDisplayScale] = useState(
-      syncGroup ? syncGroup.transform.current.scale : initialTransform.scale
-    );
+  // 显示缩放百分比
+  const [displayScale, setDisplayScale] = useState(
+    syncGroup ? syncGroup.transform.current.scale : initialTransform.scale
+  );
 
-    // 直接更新 DOM
-    const applyTransformToDOM = useCallback(() => {
-      if (!contentRef.current) return;
-      const { x, y, scale } = transformRef.current;
-      contentRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
-    }, []);
+  // 直接更新 DOM
+  const applyTransformToDOM = useCallback(() => {
+    if (!contentRef.current) return;
+    const { x, y, scale } = transformRef.current;
+    contentRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+  }, []);
 
-    // 订阅同步组的更新
-    useEffect(() => {
-      if (!syncGroup) return;
+  // 订阅同步组的更新
+  useEffect(() => {
+    if (!syncGroup) return;
 
-      const handleSync = (t: Transform) => {
-        transformRef.current = { ...t };
-        applyTransformToDOM();
-        setDisplayScale(t.scale);
-      };
-
-      syncGroup.subscribers.add(handleSync);
-
-      // 初始同步
-      transformRef.current = { ...syncGroup.transform.current };
+    const handleSync = (t: Transform) => {
+      transformRef.current = { ...t };
       applyTransformToDOM();
-      setDisplayScale(syncGroup.transform.current.scale);
+      setDisplayScale(t.scale);
+    };
 
-      return () => {
-        syncGroup.subscribers.delete(handleSync);
-      };
-    }, [syncGroup, applyTransformToDOM]);
+    syncGroup.subscribers.add(handleSync);
 
-    // 广播变换到同步组
-    const broadcastTransform = useCallback(() => {
-      if (syncGroup) {
-        syncGroup.broadcast(transformRef.current, instanceId.current);
-      }
-      onTransformChange?.({ ...transformRef.current });
-    }, [syncGroup, onTransformChange]);
+    // 初始同步
+    transformRef.current = { ...syncGroup.transform.current };
+    applyTransformToDOM();
+    setDisplayScale(syncGroup.transform.current.scale);
 
-    // 暴露方法
-    useImperativeHandle(ref, () => ({
-      getTransform: () => ({ ...transformRef.current }),
-      setTransform: (t: Transform) => {
-        transformRef.current = { ...t };
-        setDisplayScale(t.scale);
-        applyTransformToDOM();
-        broadcastTransform();
-      },
-      reset: () => {
-        transformRef.current = { x: 0, y: 0, scale: 1 };
-        setDisplayScale(1);
-        applyTransformToDOM();
-        broadcastTransform();
-      },
-    }));
+    return () => {
+      syncGroup.subscribers.delete(handleSync);
+    };
+  }, [syncGroup, applyTransformToDOM]);
 
-    // 滚轮事件
-    const handleWheel = useCallback(
-      (e: WheelEvent) => {
-        e.preventDefault();
+  // 广播变换到同步组
+  const broadcastTransform = useCallback(() => {
+    if (syncGroup) {
+      syncGroup.broadcast(transformRef.current, instanceId.current);
+    }
+    onTransformChange?.({ ...transformRef.current });
+  }, [syncGroup, onTransformChange]);
 
-        let { x, y, scale } = transformRef.current;
+  const fitToScreen = useCallback(() => {
+    if (!containerRef.current || !contentRef.current) return;
 
-        if (e.ctrlKey || e.metaKey) {
-          const rect = containerRef.current?.getBoundingClientRect();
-          if (rect) {
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
+    const containerRect = containerRef.current.getBoundingClientRect();
+    const contentEl = contentRef.current.firstElementChild;
+    if (!contentEl) return;
 
-            const delta = -e.deltaY;
-            const newScale = Math.min(
-              Math.max(scale + delta * sensitivity, minScale),
-              maxScale
-            );
-            const scaleRatio = newScale / scale;
+    const contentWidth = (contentEl as HTMLElement).offsetWidth || 1000; // Fallback
+    const contentHeight = (contentEl as HTMLElement).offsetHeight || 600; // Fallback
 
-            x = mouseX - (mouseX - x) * scaleRatio;
-            y = mouseY - (mouseY - y) * scaleRatio;
-            scale = newScale;
-          }
-        } else {
-          x -= e.deltaX;
-          y -= e.deltaY;
-        }
+    const padding = 60; // Extra padding
+    const availableWidth = Math.max(0, containerRect.width - padding);
+    const availableHeight = Math.max(0, containerRect.height - padding);
 
-        transformRef.current = { x, y, scale };
-        applyTransformToDOM();
-        broadcastTransform();
-        setDisplayScale(scale);
-      },
-      [sensitivity, minScale, maxScale, applyTransformToDOM, broadcastTransform]
-    );
+    if (availableWidth === 0 || availableHeight === 0) return;
 
-    useEffect(() => {
-      const container = containerRef.current;
-      if (!container) return;
+    const scaleX = availableWidth / contentWidth;
+    const scaleY = availableHeight / contentHeight;
 
-      container.addEventListener("wheel", handleWheel, { passive: false });
+    let newScale = Math.min(scaleX, scaleY);
+    // Clamp scale
+    newScale = Math.min(Math.max(newScale, minScale), maxScale);
 
-      const preventDefault = (e: Event) => e.preventDefault();
-      container.addEventListener("gesturestart", preventDefault);
-      container.addEventListener("gesturechange", preventDefault);
-      container.addEventListener("gestureend", preventDefault);
+    // Reset position to center (0,0) and applying new scale
+    transformRef.current = { x: 0, y: 0, scale: newScale };
 
-      return () => {
-        container.removeEventListener("wheel", handleWheel);
-        container.removeEventListener("gesturestart", preventDefault);
-        container.removeEventListener("gesturechange", preventDefault);
-        container.removeEventListener("gestureend", preventDefault);
-      };
-    }, [handleWheel]);
+    applyTransformToDOM();
+    broadcastTransform();
+    setDisplayScale(newScale);
+  }, [minScale, maxScale, applyTransformToDOM, broadcastTransform]);
 
-    // 鼠标拖拽
-    const handleMouseDown = useCallback((e: React.MouseEvent) => {
-      if (e.button === 0 || e.button === 1 || e.button === 2) {
-        isDragging.current = true;
-        dragStart.current = { x: e.clientX, y: e.clientY };
-      }
-    }, []);
-
-    const handleMouseMove = useCallback(
-      (e: React.MouseEvent) => {
-        if (!isDragging.current) return;
-
-        const dx = e.clientX - dragStart.current.x;
-        const dy = e.clientY - dragStart.current.y;
-
-        transformRef.current.x += dx;
-        transformRef.current.y += dy;
-        dragStart.current = { x: e.clientX, y: e.clientY };
-
-        applyTransformToDOM();
-        broadcastTransform();
-      },
-      [applyTransformToDOM, broadcastTransform]
-    );
-
-    const handleMouseUp = useCallback(() => {
-      if (isDragging.current) {
-        isDragging.current = false;
-      }
-    }, []);
-
-    // 工具栏
-    const adjustScale = useCallback(
-      (delta: number) => {
-        const newScale = Math.min(
-          Math.max(transformRef.current.scale + delta, minScale),
-          maxScale
-        );
-        transformRef.current.scale = newScale;
-        applyTransformToDOM();
-        broadcastTransform();
-        setDisplayScale(newScale);
-      },
-      [minScale, maxScale, applyTransformToDOM, broadcastTransform]
-    );
-
-    const resetView = useCallback(() => {
-      transformRef.current = { x: 0, y: 0, scale: 1 };
+  // 暴露方法
+  useImperativeHandle(ref, () => ({
+    getTransform: () => ({ ...transformRef.current }),
+    setTransform: (t: Transform) => {
+      transformRef.current = { ...t };
+      setDisplayScale(t.scale);
       applyTransformToDOM();
       broadcastTransform();
+    },
+    reset: () => {
+      transformRef.current = { x: 0, y: 0, scale: 1 };
       setDisplayScale(1);
-    }, [applyTransformToDOM, broadcastTransform]);
+      applyTransformToDOM();
+      broadcastTransform();
+    },
+    fitToScreen,
+  }));
 
-    return (
+  // 滚轮事件
+  const handleWheel = useCallback(
+    (e: WheelEvent) => {
+      e.preventDefault();
+
+      let { x, y, scale } = transformRef.current;
+
+      if (e.ctrlKey || e.metaKey) {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (rect) {
+          const mouseX = e.clientX - rect.left;
+          const mouseY = e.clientY - rect.top;
+
+          const delta = -e.deltaY;
+          const newScale = Math.min(
+            Math.max(scale + delta * sensitivity, minScale),
+            maxScale
+          );
+          const scaleRatio = newScale / scale;
+
+          x = mouseX - (mouseX - x) * scaleRatio;
+          y = mouseY - (mouseY - y) * scaleRatio;
+          scale = newScale;
+        }
+      } else {
+        x -= e.deltaX;
+        y -= e.deltaY;
+      }
+
+      transformRef.current = { x, y, scale };
+      applyTransformToDOM();
+      broadcastTransform();
+      setDisplayScale(scale);
+    },
+    [sensitivity, minScale, maxScale, applyTransformToDOM, broadcastTransform]
+  );
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    container.addEventListener("wheel", handleWheel, { passive: false });
+
+    const preventDefault = (e: Event) => e.preventDefault();
+    container.addEventListener("gesturestart", preventDefault);
+    container.addEventListener("gesturechange", preventDefault);
+    container.addEventListener("gestureend", preventDefault);
+
+    return () => {
+      container.removeEventListener("wheel", handleWheel);
+      container.removeEventListener("gesturestart", preventDefault);
+      container.removeEventListener("gesturechange", preventDefault);
+      container.removeEventListener("gestureend", preventDefault);
+    };
+  }, [handleWheel]);
+
+  // 鼠标拖拽
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button === 0 || e.button === 1 || e.button === 2) {
+      isDragging.current = true;
+      dragStart.current = { x: e.clientX, y: e.clientY };
+    }
+  }, []);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (!isDragging.current) return;
+
+      const dx = e.clientX - dragStart.current.x;
+      const dy = e.clientY - dragStart.current.y;
+
+      transformRef.current.x += dx;
+      transformRef.current.y += dy;
+      dragStart.current = { x: e.clientX, y: e.clientY };
+
+      applyTransformToDOM();
+      broadcastTransform();
+    },
+    [applyTransformToDOM, broadcastTransform]
+  );
+
+  const handleMouseUp = useCallback(() => {
+    if (isDragging.current) {
+      isDragging.current = false;
+    }
+  }, []);
+
+  // 工具栏
+  const adjustScale = useCallback(
+    (delta: number) => {
+      const newScale = Math.min(
+        Math.max(transformRef.current.scale + delta, minScale),
+        maxScale
+      );
+      transformRef.current.scale = newScale;
+      applyTransformToDOM();
+      broadcastTransform();
+      setDisplayScale(newScale);
+    },
+    [minScale, maxScale, applyTransformToDOM, broadcastTransform]
+  );
+
+  const resetView = useCallback(() => {
+    transformRef.current = { x: 0, y: 0, scale: 1 };
+    applyTransformToDOM();
+    broadcastTransform();
+    setDisplayScale(1);
+  }, [applyTransformToDOM, broadcastTransform]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        "zoom-pan-container relative overflow-hidden cursor-grab active:cursor-grabbing bg-preview",
+        className
+      )}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
       <div
-        ref={containerRef}
+        ref={contentRef}
         className={cn(
-          "zoom-pan-container relative overflow-hidden cursor-grab active:cursor-grabbing bg-muted/10",
-          className
+          "zoom-pan-content absolute origin-center w-full h-full",
+          contentClassName
         )}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        style={{
+          transform: `translate3d(${initialTransform.x}px, ${initialTransform.y}px, 0) scale(${initialTransform.scale})`,
+          willChange: "transform",
+        }}
       >
-        <div
-          ref={contentRef}
-          className={cn(
-            "zoom-pan-content absolute origin-center w-full h-full",
-            contentClassName
-          )}
-          style={{
-            transform: `translate3d(${initialTransform.x}px, ${initialTransform.y}px, 0) scale(${initialTransform.scale})`,
-            willChange: "transform",
-          }}
-        >
-          {children}
-        </div>
-
-        <div
-          className="zoom-pan-toolbar absolute bottom-4 right-4 flex items-center gap-1 rounded-full bg-background/90 p-1 shadow-md border backdrop-blur-sm z-50 transition-opacity hover:opacity-100 opacity-80"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted"
-            onClick={() => adjustScale(-0.1)}
-            title={t("Zoom Out")}
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </Button>
-          <span className="min-w-[3rem] text-center text-xs font-medium tabular-nums select-none">
-            {Math.round(displayScale * 100)}%
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted"
-            onClick={() => adjustScale(0.1)}
-            title={t("Zoom In")}
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </Button>
-          <div className="mx-1 h-3 w-[1px] bg-border" />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted"
-            onClick={resetView}
-            title={t("Reset View")}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        {children}
       </div>
-    );
-  }
-);
+
+      <div
+        className="zoom-pan-toolbar absolute bottom-4 right-4 flex items-center gap-1 rounded-full bg-background/90 p-1 shadow-md border backdrop-blur-sm z-50 transition-opacity hover:opacity-100 opacity-80"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 rounded-full hover:bg-muted"
+          onClick={() => adjustScale(-0.1)}
+          title={t("Zoom Out")}
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </Button>
+        <span className="min-w-[3rem] text-center text-xs font-medium tabular-nums select-none">
+          {Math.round(displayScale * 100)}%
+        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 rounded-full hover:bg-muted"
+          onClick={() => adjustScale(0.1)}
+          title={t("Zoom In")}
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </Button>
+        <div className="mx-1 h-3 w-[1px] bg-border" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 rounded-full hover:bg-muted"
+          onClick={fitToScreen}
+          title={t("Fit to Screen")}
+        >
+          <Scan className="h-3.5 w-3.5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 rounded-full hover:bg-muted"
+          onClick={resetView}
+          title={t("Reset View (100%)")}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+});

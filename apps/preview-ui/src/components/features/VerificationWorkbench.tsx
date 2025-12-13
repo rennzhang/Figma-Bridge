@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ResizableHandle,
@@ -35,6 +35,7 @@ import { useTheme } from "@/context/ThemeContext";
 import {
   ZoomPanContainer,
   ZoomPanSyncGroup,
+  ZoomPanContainerRef,
 } from "@/components/ui/zoom-pan-container";
 import {
   Tooltip,
@@ -66,6 +67,10 @@ export function VerificationWorkbench({
   const [cssContent, setCssContent] = useState<string>("");
   const [pageCode, setPageCode] = useState<string>("");
 
+  // Refs for ZoomPanContainers
+  const leftContainerRef = useRef<ZoomPanContainerRef>(null);
+  const rightContainerRef = useRef<ZoomPanContainerRef>(null);
+
   // Dev State
   const [activeHtmlFile, setActiveHtmlFile] = useState<
     "index.html" | "styles.css"
@@ -78,9 +83,21 @@ export function VerificationWorkbench({
 
   // --- Effects ---
 
-  // --- Effects ---
+  // Auto-fit when content loads
+  useEffect(() => {
+    if (htmlContent && leftContainerRef.current) {
+      setTimeout(() => leftContainerRef.current?.fitToScreen(), 100);
+    }
+  }, [htmlContent]);
+
+  useEffect(() => {
+    if (pageCode && rightContainerRef.current) {
+      setTimeout(() => rightContainerRef.current?.fitToScreen(), 100);
+    }
+  }, [pageCode]);
 
   const refreshData = useCallback(() => {
+    // ... existing refresh logic ...
     const ts = Date.now();
     console.log("[VerificationWorkbench] Refreshing data...", ts);
 
@@ -130,9 +147,12 @@ export function VerificationWorkbench({
       .catch((e) => console.error("Failed to load extraction report", e));
   }, [apiPrefix]);
 
+  const refreshDataRef = useRef(refreshData);
+  refreshDataRef.current = refreshData;
+
   useEffect(() => {
-    refreshData();
-  }, [apiPrefix]);
+    refreshDataRef.current();
+  }, []); // Only on mount
 
   // SSE Auto Refresh - 监听服务器的 composition 事件
   useEffect(() => {
@@ -141,7 +161,7 @@ export function VerificationWorkbench({
     // 监听命名事件 'composition' - 服务器发送的是 event: composition
     evtSource.addEventListener("composition", (event) => {
       console.log("[VerificationWorkbench] SSE composition event received");
-      refreshData();
+      refreshDataRef.current();
     });
 
     // 监听初始 ready 事件
@@ -152,7 +172,7 @@ export function VerificationWorkbench({
     // 备用：监听默认 message 事件（用于初始数据）
     evtSource.onmessage = (event) => {
       console.log("[VerificationWorkbench] SSE message received");
-      refreshData();
+      refreshDataRef.current();
     };
 
     evtSource.onerror = (e) => {
@@ -162,7 +182,7 @@ export function VerificationWorkbench({
     return () => {
       evtSource.close();
     };
-  }, [refreshData]);
+  }, []);
 
   // Fetch component code on demand
   useEffect(() => {
@@ -201,20 +221,14 @@ export function VerificationWorkbench({
     }
   };
 
-  const openHtmlFolder = () => handleOpen("output", "file"); // Relative to workspace/dist? Server handles it? API needs absolute or workspace relative.
-  // Actually, server code uses 'open' directly. 'output' might work if CWD is correct, but safer to use absolute path logic on server...
-  // Wait, I didn't implement absolute path logic on server. I used `args = [target]`.
-  // If I send "output", it opens `./output`.
-  // If comparison is running, server CWD is likely project root. `output` folder is in project root. So "output" should work.
-  // HTML Browser:
+  const openHtmlFolder = () => handleOpen("output", "file");
   const openHtmlBrowser = () =>
     handleOpen("http://localhost:7788/output/index.html", "url");
 
   // React Folder:
-  // "dist-react/src/generated/Page.tsx" or just "dist-react/src/generated"
   const openReactFolder = () => handleOpen("dist-react/src/generated", "file");
   const openReactBrowser = () =>
-    handleOpen("http://localhost:7788/preview", "url"); // Assuming preview route exists
+    handleOpen("http://localhost:7788/preview", "url");
 
   // --- Views ---
 
@@ -249,7 +263,7 @@ export function VerificationWorkbench({
             <ResizablePanel
               defaultSize={50}
               minSize={20}
-              className="comparison-panel-html relative bg-muted/10 border-r"
+              className="comparison-panel-html relative bg-preview border-r"
             >
               <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
                 <div className="flex flex-row items-center gap-2">
@@ -312,7 +326,8 @@ export function VerificationWorkbench({
                 </div>
               </div>
               <ZoomPanContainer
-                className="w-full h-full bg-slate-50 bg-[url('/bg-grid.svg')]"
+                ref={leftContainerRef}
+                className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
                 contentClassName="flex items-center justify-center"
               >
                 <div className="comparison-preview-html w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0">
@@ -330,7 +345,7 @@ export function VerificationWorkbench({
             <ResizablePanel
               defaultSize={50}
               minSize={20}
-              className="comparison-panel-react relative bg-muted/10"
+              className="comparison-panel-react relative bg-preview"
             >
               <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
                 <div className="flex flex-row items-center gap-2">
@@ -404,7 +419,8 @@ export function VerificationWorkbench({
                 </div>
               </div>
               <ZoomPanContainer
-                className="w-full h-full bg-slate-50 bg-[url('/bg-grid.svg')]"
+                ref={rightContainerRef}
+                className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
                 contentClassName="flex items-center justify-center"
               >
                 <div className="comparison-preview-react w-[1000px] h-[600px] shadow-lg bg-white box-border overflow-hidden shrink-0">
@@ -645,7 +661,7 @@ export function VerificationWorkbench({
           </div>
 
           <ZoomPanContainer
-            className="dev-preview-container flex-1 bg-slate-50 bg-[url('/bg-grid.svg')]"
+            className="dev-preview-container flex-1 bg-preview bg-[url('/bg-grid.svg')]"
             contentClassName="flex items-center justify-center p-20"
           >
             {/* Content Wrapper for Shadow/Sizing */}

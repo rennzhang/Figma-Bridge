@@ -18,6 +18,7 @@ interface PreviewContextType {
   selectedLayerId: string | null;
   setSelectedLayerId: (id: string | null) => void;
   updateState: (newState: Partial<PreviewState>) => void;
+  refresh: () => void;
 }
 
 const PreviewContext = createContext<PreviewContextType | null>(null);
@@ -37,62 +38,73 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let es: EventSource | null = null;
+  const esRef = React.useRef<EventSource | null>(null);
 
-    function connect() {
-      try {
-        es = new EventSource("/events");
-
-        es.onopen = () => {
-          setConnected(true);
-          setError(null);
-        };
-
-        es.onerror = () => {
-          setConnected(false);
-          setError("Connection lost. Reconnecting...");
-        };
-
-        es.addEventListener("ready", (e) => {
-          try {
-            const data = JSON.parse(e.data);
-            // Map "latestX" keys to "x"
-            const mapped: any = {};
-            Object.keys(data).forEach((key) => {
-              if (key.startsWith("latest")) {
-                const newKey = key.replace("latest", "");
-                mapped[newKey.charAt(0).toLowerCase() + newKey.slice(1)] =
-                  data[key];
-              } else {
-                mapped[key] = data[key];
-              }
-            });
-            setState((prev) => ({ ...prev, ...mapped }));
-          } catch (err) {
-            console.error("Failed to parse ready event", err);
-          }
-        });
-
-        es.addEventListener("composition", (e) => {
-          try {
-            const data = JSON.parse(e.data);
-            setState((prev) => ({ ...prev, ...data }));
-          } catch (err) {
-            console.error("Failed to parse composition event", err);
-          }
-        });
-      } catch (err) {
-        setError("Failed to connect to bridge server");
-      }
+  const connect = React.useCallback(() => {
+    // Close existing connection if any
+    if (esRef.current) {
+      esRef.current.close();
+      esRef.current = null;
     }
 
-    connect();
+    try {
+      const es = new EventSource("/events");
+      esRef.current = es;
 
-    return () => {
-      if (es) es.close();
-    };
+      es.onopen = () => {
+        setConnected(true);
+        setError(null);
+      };
+
+      es.onerror = () => {
+        setConnected(false);
+        setError("Connection lost. Reconnecting...");
+      };
+
+      es.addEventListener("ready", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          // Map "latestX" keys to "x"
+          const mapped: any = {};
+          Object.keys(data).forEach((key) => {
+            if (key.startsWith("latest")) {
+              const newKey = key.replace("latest", "");
+              mapped[newKey.charAt(0).toLowerCase() + newKey.slice(1)] =
+                data[key];
+            } else {
+              mapped[key] = data[key];
+            }
+          });
+          setState((prev) => ({ ...prev, ...mapped }));
+        } catch (err) {
+          console.error("Failed to parse ready event", err);
+        }
+      });
+
+      es.addEventListener("composition", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          setState((prev) => ({ ...prev, ...data }));
+        } catch (err) {
+          console.error("Failed to parse composition event", err);
+        }
+      });
+    } catch (err) {
+      setError("Failed to connect to bridge server");
+    }
   }, []);
+
+  const refresh = React.useCallback(() => {
+    console.log("[PreviewContext] Manual refresh triggered");
+    connect();
+  }, [connect]);
+
+  useEffect(() => {
+    connect();
+    return () => {
+      if (esRef.current) esRef.current.close();
+    };
+  }, [connect]);
 
   const updateState = (newState: Partial<PreviewState>) => {
     setState((prev) => ({ ...prev, ...newState }));
@@ -107,6 +119,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
         selectedLayerId,
         setSelectedLayerId,
         updateState,
+        refresh,
       }}
     >
       {children}
