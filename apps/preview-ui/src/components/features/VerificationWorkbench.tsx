@@ -21,6 +21,8 @@ import {
   Rows,
   RefreshCw,
   Sparkles,
+  Image,
+  FileCode,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // Imports
@@ -69,6 +71,11 @@ export function VerificationWorkbench({
   const [optimizedPageCode, setOptimizedPageCode] = useState<string>("");
   const [optimizedComponents, setOptimizedComponents] = useState<any[]>([]);
   const [optimizedComponentCodes, setOptimizedComponentCodes] = useState<Record<string, string>>({});
+
+  // Baseline Mode: html (渲染预览) vs png (原始设计稿)
+  const [baselineMode, setBaselineMode] = useState<"html" | "png">("html");
+  const [hasFigmaRender, setHasFigmaRender] = useState(false);
+  const [figmaRenderUrl, setFigmaRenderUrl] = useState<string>("");
 
   // Data State
   const [htmlContent, setHtmlContent] = useState<string>("");
@@ -196,6 +203,24 @@ export function VerificationWorkbench({
       .catch(() => {
         setOptimizedComponents([]);
       });
+
+    // 7. Check and Load Figma Render PNG (if exists)
+    const pngUrl = `http://localhost:7788/output/figma-render.png?t=${ts}`;
+    fetch(pngUrl, { method: "HEAD" })
+      .then((res) => {
+        if (res.ok) {
+          setHasFigmaRender(true);
+          setFigmaRenderUrl(pngUrl);
+          console.log("[VerificationWorkbench] figma-render.png available");
+        } else {
+          setHasFigmaRender(false);
+          setFigmaRenderUrl("");
+        }
+      })
+      .catch(() => {
+        setHasFigmaRender(false);
+        setFigmaRenderUrl("");
+      });
   }, [apiPrefix]);
 
   const refreshDataRef = useRef(refreshData);
@@ -320,8 +345,47 @@ export function VerificationWorkbench({
             >
               <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
                 <div className="flex flex-row items-center gap-2">
-                  <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-xs font-medium border shadow-sm self-start">
-                    Baseline (HTML)
+                  {/* Baseline Mode Toggle: HTML vs PNG */}
+                  <div className="baseline-mode-toggle flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 gap-0.5 pointer-events-auto">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          onClick={() => setBaselineMode("html")}
+                          className={cn(
+                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
+                            baselineMode === "html"
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                          )}
+                        >
+                          <FileCode className="h-3 w-3" />
+                          HTML
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>HTML 渲染预览</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          onClick={() => hasFigmaRender && setBaselineMode("png")}
+                          disabled={!hasFigmaRender}
+                          className={cn(
+                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
+                            baselineMode === "png"
+                              ? "bg-primary text-primary-foreground"
+                              : hasFigmaRender
+                                ? "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                : "text-muted-foreground/40 cursor-not-allowed"
+                          )}
+                        >
+                          <Image className="h-3 w-3" />
+                          Design
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {hasFigmaRender ? "Figma 原始设计稿" : "尚无设计稿图片"}
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                   {htmlStats && (
                     <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
@@ -384,11 +448,24 @@ export function VerificationWorkbench({
                 contentClassName="flex items-center justify-center"
               >
                 <div className="comparison-preview-html w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0">
-                  <iframe
-                    srcDoc={getHtmlPreview()}
-                    className="w-full h-full border-none pointer-events-none"
-                    title="HTML Baseline"
-                  />
+                  {baselineMode === "html" ? (
+                    <iframe
+                      srcDoc={getHtmlPreview()}
+                      className="w-full h-full border-none pointer-events-none"
+                      title="HTML Baseline"
+                    />
+                  ) : (
+                    <img
+                      src={figmaRenderUrl}
+                      alt="Figma Design"
+                      className="figma-design-preview w-full h-full object-contain"
+                      style={{
+                        imageRendering: 'crisp-edges',
+                        WebkitFontSmoothing: 'antialiased',
+                        filter: 'contrast(1.02) brightness(1.005)',
+                      }}
+                    />
+                  )}
                 </div>
               </ZoomPanContainer>
             </ResizablePanel>

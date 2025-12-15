@@ -74,7 +74,7 @@ app.use((req, res, next) => {
   next();
 });
 
-const DEBUG_ENABLED = ['1', 'true', 'yes'].includes(String(process.env.BRIDGE_DEBUG || '').toLowerCase());
+const DEBUG_ENABLED = !['0', 'false', 'no'].includes(String(process.env.BRIDGE_DEBUG || '').toLowerCase());
 const DEBUG_ROOT = resolveFromWorkspace('debug');
 const DEBUG_LATEST = path.join(DEBUG_ROOT, 'logs');
 const OUTPUT_DIR = resolveFromWorkspace('output');
@@ -938,6 +938,29 @@ app.post('/api/composition', async (req, res) => {
   } catch (e) {
     // ignore content build failure
   }
+
+  // Save figma-render.png to output/ (after writeOutputPackage to avoid being deleted)
+  try {
+    const fr = originalPayload && (originalPayload as any).figmaRender;
+    const pp = originalPayload && (originalPayload as any).pluginPreview;
+    const snap = (fr && typeof fr === 'object') ? fr : ((pp && typeof pp === 'object') ? pp : null);
+    if (snap) {
+      let buf: Buffer | null = null;
+      if (typeof (snap as any).dataUrl === 'string') {
+        const m = String((snap as any).dataUrl || '').match(/^data:([^;]+);base64,(.*)$/);
+        if (m && m[2]) {
+          buf = Buffer.from(m[2], 'base64');
+        }
+      } else if (typeof (snap as any).base64 === 'string') {
+        buf = Buffer.from((snap as any).base64, 'base64');
+      }
+      if (buf) {
+        fs.writeFileSync(path.join(OUTPUT_DIR, 'figma-render.png'), buf);
+        logger.info('[composition] Saved figma-render.png to output/');
+      }
+    }
+  } catch (e) { /* ignore figma-render save failure */ }
+
   if (DEBUG_ENABLED) {
     try {
       writeDebugHtml('render.after', post.html);

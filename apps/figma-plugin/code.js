@@ -698,11 +698,19 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === 'export-figma-render') {
     try {
       const sel = figma.currentPage.selection || [];
+      console.log('[BRIDGE] export-figma-render called, selection count:', sel.length);
       if (sel.length !== 1 || typeof sel[0].exportAsync !== 'function') {
+        console.log('[BRIDGE] Skipping export: invalid selection');
         figma.ui.postMessage({ type: 'export-figma-render:result', base64: '' });
         return;
       }
-      const bytes = await sel[0].exportAsync({ format: 'PNG' });
+      // Export at 2x scale for Retina display (CSS handles visual sharpening)
+      console.log('[BRIDGE] Exporting at 2x scale, node size:', sel[0].width, 'x', sel[0].height);
+      const bytes = await sel[0].exportAsync({
+        format: 'PNG',
+        constraint: { type: 'SCALE', value: 2 }
+      });
+      console.log('[BRIDGE] Export complete, bytes length:', bytes.length);
       const b64 = figma.base64Encode(bytes);
       figma.ui.postMessage({ type: 'export-figma-render:result', base64: b64 });
     } catch (e) {
