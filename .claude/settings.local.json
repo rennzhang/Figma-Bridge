@@ -70,7 +70,10 @@
       "Bash(bmad uninstall:*)",
       "Bash(bmad install:*)",
       "Bash(printf:*)",
-      "Bash(xargs cat:*)"
+      "Bash(xargs cat:*)",
+      "Skill(figma-layout-optimizer)",
+      "Skill(figma-component-analyzer)",
+      "Bash(tree:*)"
     ],
     "deny": []
   }
