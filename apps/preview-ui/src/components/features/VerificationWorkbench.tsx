@@ -460,9 +460,6 @@ export function VerificationWorkbench({
                       alt="Figma Design"
                       className="figma-design-preview w-full h-full object-contain"
                       style={{
-                        imageRendering: 'crisp-edges',
-                        WebkitFontSmoothing: 'antialiased',
-                        filter: 'contrast(1.02) brightness(1.005)',
                       }}
                     />
                   )}
@@ -869,7 +866,7 @@ export function VerificationWorkbench({
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-background">
+    <div className="verification-workbench flex flex-col h-full w-full bg-background">
       {/* Top Navigation Tab Bar */}
       <div className="flex items-center justify-between border-b px-4 h-12 flex-shrink-0">
         <div className="w-[100px]" /> {/* Spacer */}

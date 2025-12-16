@@ -21,6 +21,12 @@ function ensurePreviewStyles() {
   if (typeof document === "undefined") return;
   const head = document.head;
 
+  // rem 单位预览说明：
+  // 基准：html { font-size: 16px }（浏览器默认，与 Tailwind CSS 一致）
+  // 公式：rem = px / 16
+  // 示例：1000px → 62.5rem，16px → 1rem，32px → 2rem
+  // 无需特殊设置，浏览器默认即为 16px
+
   // Tailwind 配置（禁用 preflight 避免样式冲突）
   if (!head.querySelector("script[data-bridge-tailwind-config]")) {
     const configScript = document.createElement("script");
@@ -103,34 +109,57 @@ function extractImports(code: string): { names: string[]; path: string }[] {
 }
 
 /**
+ * 规范化路径，处理 ../ 和 ./ 引用
+ * 例如: "src/optimized/components/composites" + "../atoms/TabItem"
+ *    => "src/optimized/components/atoms/TabItem"
+ */
+function normalizePath(basePath: string, relativePath: string): string {
+  // 移除开头的 ./
+  let cleanRelative = relativePath.replace(/^\.\//, "");
+
+  // 如果不包含 ../，直接拼接
+  if (!cleanRelative.includes("../")) {
+    return `${basePath}/${cleanRelative}`;
+  }
+
+  // 分割基础路径
+  const baseParts = basePath.split("/").filter(Boolean);
+
+  // 处理 ../ 引用
+  while (cleanRelative.startsWith("../")) {
+    baseParts.pop(); // 返回上一级目录
+    cleanRelative = cleanRelative.slice(3); // 移除 ../
+  }
+
+  // 移除可能残留的 ./
+  cleanRelative = cleanRelative.replace(/^\.\//, "");
+
+  return [...baseParts, cleanRelative].join("/");
+}
+
+/**
  * 根据导入路径和基础路径，解析实际文件路径
+ * 支持 ../ 相对路径解析
  */
 function resolveImportPath(
   importPath: string,
   componentBasePath: string
 ): string[] {
-  // 移除开头的 ./
-  const cleanPath = importPath.replace(/^\.\//, "");
+  // 规范化路径（处理 ../ 引用）
+  const normalizedPath = normalizePath(componentBasePath, importPath);
 
-  // 如果是目录导入（如 ./sections），返回 index.ts 路径
-  // 否则返回具体文件路径
+  console.log(`[resolveImportPath] basePath=${componentBasePath}, importPath=${importPath} => ${normalizedPath}`);
+
+  // 构建可能的文件路径列表
   const paths: string[] = [];
 
-  // 尝试作为文件导入 (Prioritize files over directories to reduce 404s)
-  paths.push(`${componentBasePath}/${cleanPath}.tsx`);
-  paths.push(`${componentBasePath}/${cleanPath}.ts`);
+  // 尝试作为文件导入 (优先 .tsx，然后 .ts)
+  paths.push(`${normalizedPath}.tsx`);
+  paths.push(`${normalizedPath}.ts`);
 
   // 尝试作为目录导入 (barrel export)
-  paths.push(`${componentBasePath}/${cleanPath}/index.ts`);
-  paths.push(`${componentBasePath}/${cleanPath}/index.tsx`);
-  
-  // 如果路径包含 components/，也尝试移除 components 前缀 (Handle shorthand)
-  if (cleanPath.startsWith("components/")) {
-    const withoutComponents = cleanPath.replace("components/", "");
-    paths.push(`${componentBasePath}/${withoutComponents}.tsx`);
-    paths.push(`${componentBasePath}/${withoutComponents}.ts`);
-  }
-
+  paths.push(`${normalizedPath}/index.ts`);
+  paths.push(`${normalizedPath}/index.tsx`);
 
   return paths;
 }
@@ -266,11 +295,18 @@ export function ReactCodePreview({
         ""
       );
 
-      // 4. 移除 export 关键字（支持 function 和 const）
+      // 4. 移除所有 export 语句（避免 sucrase 生成 CommonJS 语法）
       processedCode = processedCode
+        // export default function -> function
         .replace(/export\s+default\s+function/g, "function")
+        // export function -> function
         .replace(/export\s+function/g, "function")
-        .replace(/export\s+const/g, "const");
+        // export const -> const
+        .replace(/export\s+const/g, "const")
+        // export default xxx; (移除整行，防止生成 exports.default = xxx)
+        .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
+        // export { xxx }; 或 export { xxx, yyy }; (移除命名导出)
+        .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
 
       // 5. 修复 props.data-layer-id 被解析为减法运算的问题
       // props.data-layer-id -> props["data-layer-id"]
@@ -308,11 +344,18 @@ export function ReactCodePreview({
           /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
           ""
         );
-        // 移除 export（支持 function 和 const）
+        // 移除所有 export 语句（避免 sucrase 生成 CommonJS 语法）
         depProcessed = depProcessed
+          // export default function -> function
           .replace(/export\s+default\s+function/g, "function")
+          // export function -> function
           .replace(/export\s+function/g, "function")
-          .replace(/export\s+const/g, "const");
+          // export const -> const
+          .replace(/export\s+const/g, "const")
+          // export default xxx; (移除整行，防止生成 exports.default = xxx)
+          .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
+          // export { xxx }; 或 export { xxx, yyy }; (移除命名导出)
+          .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
         // 修复 props.data-layer-id
         depProcessed = depProcessed.replace(
           /props\.data-layer-id/g,
@@ -407,11 +450,12 @@ export function ReactCodePreview({
             </div>
           )}
         </div>
-        {!viewportSize && (
-          <div className="react-code-preview-errors border-t bg-muted/20 max-h-[100px] overflow-auto">
-            <LiveError className="text-xs text-destructive p-2 font-mono" />
-          </div>
-        )}
+        <div className={cn(
+          "react-code-preview-errors border-t bg-muted/20 max-h-[100px] overflow-auto",
+          viewportSize && "absolute bottom-0 left-0 right-0 z-50 bg-destructive/90"
+        )}>
+          <LiveError className="text-xs text-destructive p-2 font-mono" />
+        </div>
       </LiveProvider>
     </div>
   );
@@ -598,25 +642,34 @@ export function PagePreview({
 
               // 提取嵌套导入并添加到队列
               const nestedImports = extractImports(content);
+              console.log(`[PagePreview] ${name} has nested imports:`, nestedImports);
 
               // 计算新的基础路径（基于当前文件的目录）
               const currentDir = successPath
                 ? successPath.substring(0, successPath.lastIndexOf("/"))
                 : basePath;
 
+              console.log(`[PagePreview] ${name} currentDir for nested imports:`, currentDir);
+
               for (const nestedImp of nestedImports) {
                 for (const nestedName of nestedImp.names) {
-                  if (!visited.has(nestedName) && !loadedDeps[nestedName]) {
+                  const shouldAdd = !visited.has(nestedName) && !loadedDeps[nestedName];
+                  console.log(`[PagePreview] Checking nested ${nestedName}: visited=${visited.has(nestedName)}, loaded=${!!loadedDeps[nestedName]}, shouldAdd=${shouldAdd}`);
+                  if (shouldAdd) {
                     queue.push({
                       name: nestedName,
                       importPath: nestedImp.path,
                       basePath: currentDir,
                     });
+                    console.log(`[PagePreview] Queued nested: ${nestedName} from ${nestedImp.path}`);
                   }
                 }
               }
             })
           );
+
+          // 打印当前队列状态，帮助调试
+          console.log(`[PagePreview] After processing batch, queue has ${queue.length} items:`, queue.map(q => q.name));
         }
 
         if (isMounted) {

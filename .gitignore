@@ -49,3 +49,5 @@ CLAUDE.md
 .agent/
 packages/bridge-pipeline/dist-react
 dist-react
+d.claude
+src/optimized/optimization-report.json
