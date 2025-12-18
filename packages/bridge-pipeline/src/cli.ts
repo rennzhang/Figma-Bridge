@@ -35,8 +35,8 @@ async function main() {
         const projectIdx = args.indexOf('--project');
 
         // 默认路径相对于 workspace 根目录
-        const input = inputIdx > -1 ? args[inputIdx + 1] : path.join(WORKSPACE_ROOT, 'output/index.html');
-        const project = projectIdx > -1 ? args[projectIdx + 1] : path.join(WORKSPACE_ROOT, 'dist-react');
+        const input = inputIdx > -1 ? args[inputIdx + 1] : path.join(WORKSPACE_ROOT, 'output/html-code/index.html');
+        const project = projectIdx > -1 ? args[projectIdx + 1] : path.join(WORKSPACE_ROOT, 'output/react-code');
 
         const absoluteInput = path.isAbsolute(input) ? input : path.resolve(process.cwd(), input);
         const absoluteProject = path.isAbsolute(project) ? project : path.resolve(process.cwd(), project);
@@ -55,13 +55,13 @@ async function main() {
         const outputIdx = args.indexOf('--output');
 
         // 默认路径相对于 workspace 根目录
-        const defaultInput = path.join(WORKSPACE_ROOT, 'output/index.html');
+        const defaultInput = path.join(WORKSPACE_ROOT, 'output/html-code/index.html');
         const input = inputIdx > -1 ? args[inputIdx + 1] : defaultInput;
 
         // Default output depends on mode，始终指向 workspace 根目录
         let defaultOutput = path.join(WORKSPACE_ROOT, 'src/generated/PageRaw.tsx');
         if (command === 'project') {
-            defaultOutput = path.join(WORKSPACE_ROOT, 'dist-react');
+            defaultOutput = path.join(WORKSPACE_ROOT, 'output/react-code');
         }
 
         const output = outputIdx > -1 ? args[outputIdx + 1] : defaultOutput;
