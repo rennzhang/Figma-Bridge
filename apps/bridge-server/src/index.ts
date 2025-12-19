@@ -78,6 +78,7 @@ const DEBUG_ENABLED = !['0', 'false', 'no'].includes(String(process.env.BRIDGE_D
 const DEBUG_ROOT = resolveFromWorkspace('debug');
 const DEBUG_LATEST = path.join(DEBUG_ROOT, 'logs');
 const OUTPUT_DIR = resolveFromWorkspace('output', 'html-code');
+const OUTPUT_ROOT = resolveFromWorkspace('output');
 const SVGS_DIR = resolveFromWorkspace('temp', 'svgs');
 const PREVIEW_ASSETS_DIR = resolveFromWorkspace('temp', 'preview');
 const REACT_UI_DIST = resolveFromWorkspace('apps', 'preview-ui', 'dist');
@@ -144,6 +145,16 @@ app.post('/api/open', (req, res) => {
   let finalTarget = target;
   if (type === 'file' && !path.isAbsolute(target)) {
     finalTarget = resolveFromWorkspace(target);
+  }
+
+  // 特殊处理：如果是 React 预览 URL，则先确保服务启动
+  if (type === 'url' && target.includes(':5188')) {
+    logger.info('[open] React preview URL detected, ensuring server is running...');
+    startReactPreviewServer().then(result => {
+      if ('error' in result) {
+        logger.error('[open] Failed to start React preview server', result.error);
+      }
+    });
   }
 
   // Use 'open' command (macOS compatible, generic enough for now)
@@ -955,7 +966,7 @@ app.post('/api/composition', async (req, res) => {
         buf = Buffer.from((snap as any).base64, 'base64');
       }
       if (buf) {
-        fs.writeFileSync(path.join(OUTPUT_DIR, 'figma-render.png'), buf);
+        fs.writeFileSync(path.join(OUTPUT_ROOT, 'figma-render.png'), buf);
         logger.info('[composition] Saved figma-render.png to output/');
       }
     }
@@ -971,7 +982,7 @@ app.post('/api/composition', async (req, res) => {
   // Auto-generate React code for sync
   try {
     const inputPath = path.join(OUTPUT_DIR, 'index.html');
-    // Use 'project' mode to generate to dist-react for API access
+    // Use 'project' mode to generate to output/react-code for API access
     const resolvedOutputPath = REACT_OUTPUT_DIR;
 
     logger.info('[composition] Auto-generating React code...');
@@ -1187,7 +1198,7 @@ app.post('/api/generate', async (req, res) => {
     } else {
       // Defaults
       if (mode === 'project') {
-        resolvedOutputPath = resolveFromWorkspace('dist-react');
+        resolvedOutputPath = resolveFromWorkspace('output/react-code');
       } else {
         resolvedOutputPath = resolveFromWorkspace('src', 'generated', 'PageRaw.tsx');
       }
@@ -1216,13 +1227,25 @@ app.use('/images', express.static(IMAGES_ROOT));
 app.use('/svgs', express.static(SVGS_DIR));
 app.use('/preview', express.static(PREVIEW_ASSETS_DIR));
 app.use('/fixtures', express.static(FIXTURES_ROOT));
+
+// Special route for figma-render.png in output root directory
+app.get('/output/figma-render.png', (req, res) => {
+  const filePath = path.join(OUTPUT_ROOT, 'figma-render.png');
+  if (fs.existsSync(filePath)) {
+    res.sendFile(filePath);
+  } else {
+    res.status(404).send('figma-render.png not found');
+  }
+});
+
+// Serve HTML output files
 app.use('/output', express.static(OUTPUT_DIR));
 
 // Serve React UI
 app.use('/', express.static(REACT_UI_DIST, { extensions: ['html'] }));
 app.get('*', (req, res, next) => {
   const p = String(req.path || '').toLowerCase();
-  if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures')) {
+  if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures') || p.startsWith('/output')) {
     return next();
   }
   const indexPath = path.join(REACT_UI_DIST, 'index.html');
@@ -1233,8 +1256,8 @@ app.get('*', (req, res, next) => {
   }
 });
 
-const REACT_OUTPUT_DIR = resolveFromWorkspace('dist-react');
-app.use('/dist-react', express.static(REACT_OUTPUT_DIR));
+const REACT_OUTPUT_DIR = resolveFromWorkspace('output/react-code');
+app.use('/output/react-code', express.static(REACT_OUTPUT_DIR));
 
 app.get('/api/project-files', (_req, res) => {
   try {
@@ -1260,7 +1283,7 @@ app.get('/api/project-files', (_req, res) => {
           if (['.ts', '.tsx', '.js', '.jsx', '.css', '.html', '.json'].includes(ext)) {
             files.push({
               name: relativePath, // Use relative path as name
-              path: `dist-react/${relativePath}`,
+              path: `output/react-code/${relativePath}`,
               type: ext.slice(1)
             });
           }
@@ -1297,16 +1320,18 @@ let reactPreviewPort: number | null = null;
 let reactPreviewStatus: 'stopped' | 'starting' | 'running' | 'error' = 'stopped';
 let reactPreviewError: string | null = null;
 
-function findAvailablePort(startPort: number): Promise<number> {
+function killProcessOnPort(port: number): Promise<void> {
   return new Promise((resolve) => {
-    const net = require('net');
-    const server = net.createServer();
-    server.listen(startPort, () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-    server.on('error', () => {
-      resolve(findAvailablePort(startPort + 1));
+    // macOS/Linux: lsof -ti:port | xargs kill -9
+    // Windows: for /f "tokens=5" %a in ('netstat -aon ^| findstr :port') do taskkill /f /pid %a
+    const cmd = process.platform === 'win32'
+      ? `for /f "tokens=5" %a in ('netstat -aon ^| findstr :${port}') do taskkill /f /pid %a`
+      : `lsof -ti:${port} | xargs kill -9`;
+
+    logger.info(`[react-preview] Attempting to clear port ${port}...`);
+    exec(cmd, (err) => {
+      // 忽略错误，因为如果没有进程占用端口也会报错
+      resolve();
     });
   });
 }
@@ -1327,7 +1352,7 @@ async function startReactPreviewServer(): Promise<{ port: number } | { error: st
 
   if (!fs.existsSync(projectDir)) {
     reactPreviewStatus = 'error';
-    reactPreviewError = 'dist-react directory not found';
+    reactPreviewError = 'output/react-code directory not found';
     return { error: reactPreviewError };
   }
 
@@ -1352,9 +1377,12 @@ async function startReactPreviewServer(): Promise<{ port: number } | { error: st
     }
   }
 
-  // Find available port
-  const port = await findAvailablePort(5180);
+  // 锁定 5188 端口
+  const port = 5188;
   reactPreviewPort = port;
+
+  // 启动前先清理端口
+  await killProcessOnPort(port);
 
   logger.info('[react-preview] Starting Vite dev server on port', { port });
 

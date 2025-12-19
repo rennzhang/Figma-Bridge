@@ -32,7 +32,7 @@ export default defineConfig({
       '/svgs': 'http://localhost:7788',
       '/fixtures': 'http://localhost:7788',
       '/output': 'http://localhost:7788',
-      '/dist-react': 'http://localhost:7788'
+      '/output/react-code': 'http://localhost:7788'
     }
   },
   build: {

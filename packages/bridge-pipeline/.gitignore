@@ -2,7 +2,7 @@
 dist/
 
 # Generated output (should go to workspace root)
-dist-react/
+output/react-code/
 
 # Dependencies
 node_modules/

@@ -4,7 +4,7 @@ import path from 'path';
 // Adjust these paths as needed based on where you run the script from
 // Assuming running from packages/bridge-pipeline root or scripts dir
 const INPUT_PATH = path.resolve(__dirname, '../../../output/index.html');
-const OUTPUT_PATH = path.resolve(__dirname, '../../../dist-react');
+const OUTPUT_PATH = path.resolve(__dirname, '../../../output/react-code');
 
 async function main() {
     try {

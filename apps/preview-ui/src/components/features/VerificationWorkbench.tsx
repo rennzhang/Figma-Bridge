@@ -66,7 +66,7 @@ export function VerificationWorkbench({
   );
 
   // React Source Mode: generated (原始生成) vs optimized (AI优化后)
-  const [reactSourceMode, setReactSourceMode] = useState<"generated" | "optimized">("generated");
+  const [reactSourceMode, setReactSourceMode] = useState<"generated" | "optimized">("optimized");
   const [hasOptimized, setHasOptimized] = useState(false);
   const [optimizedPageCode, setOptimizedPageCode] = useState<string>("");
   const [optimizedComponents, setOptimizedComponents] = useState<any[]>([]);
@@ -350,7 +350,7 @@ export function VerificationWorkbench({
     handleOpen(folder, "file");
   };
   const openReactBrowser = () =>
-    handleOpen("http://localhost:7788/preview", "url");
+    handleOpen("http://localhost:5188/", "url");
 
   // --- Views ---
 
@@ -566,7 +566,7 @@ export function VerificationWorkbench({
                           )}
                         >
                           <Code2 className="h-3 w-3" />
-                          Generated
+                          生成版
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>原始机器生成代码</TooltipContent>
@@ -586,7 +586,7 @@ export function VerificationWorkbench({
                           )}
                         >
                           <Sparkles className="h-3 w-3" />
-                          Optimized
+                          优化版
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
@@ -656,7 +656,9 @@ export function VerificationWorkbench({
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Open in Browser</TooltipContent>
+                    <TooltipContent>
+                      {hasOptimized ? "在浏览器中打开" : "尚无优化版本，无法打开预览"}
+                    </TooltipContent>
                   </Tooltip>
                 </div>
               </div>
@@ -820,10 +822,10 @@ export function VerificationWorkbench({
             <div className="flex items-center">
               <Eye className="h-4 w-4 mr-2" />
               {isHtml
-                ? "Live Preview"
+                ? "实时预览"
                 : activeReactFile === "Page.tsx"
-                  ? "Page Preview"
-                  : `${activeReactFile} Preview`}
+                  ? "页面预览"
+                  : `${activeReactFile} 预览`}
             </div>
             <div className="flex gap-1">
               <Tooltip>
@@ -837,7 +839,7 @@ export function VerificationWorkbench({
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Open in Browser</TooltipContent>
+                <TooltipContent>在浏览器中打开</TooltipContent>
               </Tooltip>
             </div>
           </div>
@@ -850,21 +852,21 @@ export function VerificationWorkbench({
                   <TooltipTrigger className="hover:text-foreground cursor-help">
                     {htmlStats.lines} lines
                   </TooltipTrigger>
-                  <TooltipContent>Total Lines of Code</TooltipContent>
+                  <TooltipContent>总行数</TooltipContent>
                 </Tooltip>
                 <span>•</span>
                 <Tooltip>
                   <TooltipTrigger className="hover:text-foreground cursor-help">
                     {htmlStats.resources} res
                   </TooltipTrigger>
-                  <TooltipContent>Total Resources</TooltipContent>
+                  <TooltipContent>总资源数 (图片等)</TooltipContent>
                 </Tooltip>
                 <span>•</span>
                 <Tooltip>
                   <TooltipTrigger className="hover:text-foreground cursor-help">
                     {htmlStats.chars} ch
                   </TooltipTrigger>
-                  <TooltipContent>Total Character Count</TooltipContent>
+                  <TooltipContent>总字符数</TooltipContent>
                 </Tooltip>
               </div>
             )}
@@ -874,7 +876,7 @@ export function VerificationWorkbench({
                   <TooltipTrigger className="hover:text-foreground cursor-help">
                     {reactStats.lines} lines
                   </TooltipTrigger>
-                  <TooltipContent>Total Lines of Code</TooltipContent>
+                  <TooltipContent>总行数</TooltipContent>
                 </Tooltip>
                 <span>•</span>
                 <Tooltip>
@@ -897,7 +899,7 @@ export function VerificationWorkbench({
                   <TooltipTrigger className="hover:text-foreground cursor-help">
                     {reactStats.componentCount} comp
                   </TooltipTrigger>
-                  <TooltipContent>Extracted Components Count</TooltipContent>
+                  <TooltipContent>组件数量</TooltipContent>
                 </Tooltip>
               </div>
             )}
@@ -954,7 +956,7 @@ export function VerificationWorkbench({
           className={devMode ? "w-[400px]" : "w-[200px]"}
         >
           <TabsList className={cn("grid w-full", devMode ? "grid-cols-3" : "grid-cols-1")}>
-            <TabsTrigger value="comparison">Comparison</TabsTrigger>
+            <TabsTrigger value="comparison">对比</TabsTrigger>
             {devMode && (
               <>
                 <TabsTrigger value="dev-html">Dev (HTML)</TabsTrigger>
@@ -995,7 +997,7 @@ export function VerificationWorkbench({
                   <RefreshCw className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Refresh Data</TooltipContent>
+              <TooltipContent>刷新数据</TooltipContent>
             </Tooltip>
           </div>
           {/* Layout Toggle */}
@@ -1014,7 +1016,7 @@ export function VerificationWorkbench({
                     <Columns className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Horizontal Split</TooltipContent>
+                <TooltipContent>水平拆分</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -1027,7 +1029,7 @@ export function VerificationWorkbench({
                     <Rows className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Vertical Split</TooltipContent>
+                <TooltipContent>垂直拆分</TooltipContent>
               </Tooltip>
             </div>
           )}

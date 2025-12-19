@@ -6,6 +6,12 @@ output/
 dist/
 build/
 
+# Templates runtime files (templates 目录本身纳入 git)
+templates/**/node_modules/
+templates/**/dist/
+templates/**/*.lock*
+templates/**/.DS_Store
+
 # Temporary files
 temp/
 tmp/
@@ -47,8 +53,8 @@ CLAUDE.local.md
 CLAUDE.md
 .claude/
 .agent/
-packages/bridge-pipeline/dist-react
-dist-react
+packages/bridge-pipeline/output/react-code
+output/react-code
 d.claude
 src/optimized/optimization-report.json
 a技术设计文档归档/

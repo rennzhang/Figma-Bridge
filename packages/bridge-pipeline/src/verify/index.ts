@@ -25,8 +25,8 @@ export async function verify(options: { inputPath: string, projectPath: string }
     const $original = cheerio.load(originalHtml);
 
     // 2. Load React Component
-    // Strategy: Copy to a temp directory to bypass "type": "module" restriction in dist-react/package.json
-    // We want to run this in CJS mode via ts-node, but dist-react is configured as ESM.
+    // Strategy: Copy to a temp directory to bypass "type": "module" restriction in output/react-code/package.json
+    // We want to run this in CJS mode via ts-node, but output/react-code is configured as ESM.
     const tempDir = path.resolve(process.cwd(), 'temp-verify');
     await fs.remove(tempDir);
     await fs.ensureDir(tempDir);

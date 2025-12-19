@@ -625,7 +625,7 @@ apps/preview-ui/
 我们将 "React Preview" 作为一个独立的**侧边栏入口**，位于 "Files View" (HTML Preview) 下方：
 
 1.  **Activity Bar**: 新增 "React Preview" 图标（类似 React Logo）。
-2.  **Files View 复用**: 点击进入后，自动定位到 `dist-react/` 目录。
+2.  **Files View 复用**: 点击进入后，自动定位到 `output/react-code/` 目录。
     - **生成操作**: 在此视图顶部保留 "Generate" 按钮。
     - **预览逻辑**:
       - **Project Mode**: 自动 serve 并预览 `vite` 产物。
@@ -642,7 +642,7 @@ apps/preview-ui/
 {
   "scripts": {
     "gen:raw": "ts-node src/cli.ts raw --input ./output/index.html",
-    "gen:project": "ts-node src/cli.ts project --input ./output/index.html --out ./dist-react",
+    "gen:project": "ts-node src/cli.ts project --input ./output/index.html --out ./output/react-code",
     "verify": "ts-node src/cli.ts verify"
   }
 }

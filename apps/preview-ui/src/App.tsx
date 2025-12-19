@@ -114,11 +114,11 @@ function AppContent() {
         );
       case "react-compare":
         return (
-          <Sidebar title="Verification" onCollapse={onCollapse} hideHeader>
+          <Sidebar title="验证" onCollapse={onCollapse} hideHeader>
             <div className="p-4 text-sm text-col-muted-foreground bg-muted/20 m-2 rounded">
-              <p>Compare Mode Active</p>
+              <p>对比模式已激活</p>
               <p className="text-xs mt-1 text-muted-foreground">
-                Use the toolbar to switch views.
+                使用工具栏切换视图。
               </p>
             </div>
           </Sidebar>
@@ -188,7 +188,7 @@ function AppContent() {
 
   const renderHeader = () => {
     if (currentView === "react-compare") {
-      return <Header title="Unified Verification Workbench" />;
+      return <Header title="统一验证工作台" />;
     }
     if (currentView === "layers") {
       return <Header title="原始图层预览" />;
