@@ -119,15 +119,11 @@ function LayerItem({
   );
 }
 
-import { useTranslation } from "react-i18next";
-
 export function LayerTree({ nodes, selectedId, onSelect }: LayerTreeProps) {
-  const { t } = useTranslation();
-
   if (!nodes || nodes.length === 0) {
     return (
       <div className="p-4 text-sm text-muted-foreground text-center">
-        {t("translations.sidebar.noLayers")}
+        暂无图层
       </div>
     );
   }

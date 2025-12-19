@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useTranslation } from "react-i18next";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -45,6 +44,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
 
 interface VerificationWorkbenchProps {
   apiPrefix?: string;
@@ -53,10 +53,10 @@ interface VerificationWorkbenchProps {
 export function VerificationWorkbench({
   apiPrefix = "/api/project-files",
 }: VerificationWorkbenchProps) {
-  const { t } = useTranslation();
   const { theme } = useTheme();
 
   // --- State ---
+  const [devMode, setDevMode] = useState(false);
   const [mainMode, setMainMode] = useState<
     "comparison" | "dev-html" | "dev-react"
   >("comparison");
@@ -73,7 +73,7 @@ export function VerificationWorkbench({
   const [optimizedComponentCodes, setOptimizedComponentCodes] = useState<Record<string, string>>({});
 
   // Baseline Mode: html (渲染预览) vs png (原始设计稿)
-  const [baselineMode, setBaselineMode] = useState<"html" | "png">("html");
+  const [baselineMode, setBaselineMode] = useState<"html" | "png">("png");
   const [hasFigmaRender, setHasFigmaRender] = useState(false);
   const [figmaRenderUrl, setFigmaRenderUrl] = useState<string>("");
 
@@ -110,6 +110,20 @@ export function VerificationWorkbench({
       setTimeout(() => rightContainerRef.current?.fitToScreen(), 100);
     }
   }, [pageCode]);
+
+  // 当关闭 Dev Mode 时，如果处于 dev 模式则切回 comparison
+  useEffect(() => {
+    if (!devMode && (mainMode === "dev-html" || mainMode === "dev-react")) {
+      setMainMode("comparison");
+    }
+  }, [devMode, mainMode]);
+
+  // 当关闭 Dev Mode 时，如果左侧显示 HTML 则切回设计稿
+  useEffect(() => {
+    if (!devMode && baselineMode === "html") {
+      setBaselineMode("png");
+    }
+  }, [devMode, baselineMode]);
 
   const refreshData = useCallback(() => {
     // ... existing refresh logic ...
@@ -230,6 +244,15 @@ export function VerificationWorkbench({
     refreshDataRef.current();
   }, []); // Only on mount
 
+  // Debug: Monitor baselineMode and figmaRenderUrl changes
+  useEffect(() => {
+    console.log("[VerificationWorkbench] State changed:", {
+      baselineMode,
+      hasFigmaRender,
+      figmaRenderUrl,
+    });
+  }, [baselineMode, hasFigmaRender, figmaRenderUrl]);
+
   // SSE Auto Refresh - 监听服务器的 composition 事件
   useEffect(() => {
     const evtSource = new EventSource("http://localhost:7788/events");
@@ -287,13 +310,29 @@ export function VerificationWorkbench({
   // --- Actions ---
   const handleOpen = async (target: string, type: "file" | "url") => {
     try {
-      await fetch("http://localhost:7788/api/open", {
+      console.log("[VerificationWorkbench] Opening target:", { target, type });
+      const response = await fetch("/api/open", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target, type }),
       });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+        console.error("[VerificationWorkbench] Server error:", errorData);
+        alert(`打开文件夹失败: ${errorData.error || response.statusText}`);
+        return;
+      }
+
+      const result = await response.json();
+      console.log("[VerificationWorkbench] Open successful:", result);
     } catch (e) {
-      console.error("Failed to open", e);
+      console.error("[VerificationWorkbench] Failed to open:", e);
+      if (e instanceof TypeError && e.message.includes("fetch")) {
+        alert("无法连接到后端服务器，请确保 bridge-server 正在运行");
+      } else {
+        alert(`打开文件夹失败: ${e}`);
+      }
     }
   };
 
@@ -301,8 +340,15 @@ export function VerificationWorkbench({
   const openHtmlBrowser = () =>
     handleOpen("http://localhost:7788/output/index.html", "url");
 
-  // React Folder:
-  const openReactFolder = () => handleOpen("dist-react/src/generated", "file");
+  // React Folder: 根据 mainMode 和 reactSourceMode 打开对应的文件夹
+  const openReactFolder = () => {
+    // Dev (React) 模式下总是打开 generated，Comparison 模式下根据 reactSourceMode 决定
+    const folder = mainMode === "dev-react" || reactSourceMode === "generated"
+      ? "output/react-code/src/generated"
+      : "output/react-code/src/optimized";
+    console.log("[VerificationWorkbench] Opening React folder:", { mainMode, reactSourceMode, folder });
+    handleOpen(folder, "file");
+  };
   const openReactBrowser = () =>
     handleOpen("http://localhost:7788/preview", "url");
 
@@ -329,8 +375,26 @@ export function VerificationWorkbench({
     const resourceMatches =
       code.match(/(?:src="|url\()['"]?([^'"()]+)/g) || [];
     const resources = resourceMatches.length;
-    return { lines, chars, componentCount, resources };
+    const stats = { lines, chars, componentCount, resources };
+    console.log("[VerificationWorkbench] reactStats updated:", {
+      mode: reactSourceMode,
+      stats,
+      hasOptimizedCode: !!optimizedPageCode,
+      hasGeneratedCode: !!pageCode,
+      optimizedCompsCount: optimizedComponents.length,
+      generatedCompsCount: components.length
+    });
+    return stats;
   }, [pageCode, components, optimizedPageCode, optimizedComponents, reactSourceMode]);
+
+  // Debug: Monitor reactSourceMode and reactStats changes
+  useEffect(() => {
+    console.log("[VerificationWorkbench] React mode/stats changed:", {
+      reactSourceMode,
+      reactStats,
+      hasOptimized
+    });
+  }, [reactSourceMode, reactStats, hasOptimized]);
 
   // --- Helper Functions (Not Components) ---
   const getComparisonView = () => (
@@ -347,27 +411,36 @@ export function VerificationWorkbench({
                 <div className="flex flex-row items-center gap-2">
                   {/* Baseline Mode Toggle: HTML vs PNG */}
                   <div className="baseline-mode-toggle flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 gap-0.5 pointer-events-auto">
+                    {/* HTML 按钮：仅在 Dev 模式下显示 */}
+                    {devMode && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            onClick={() => setBaselineMode("html")}
+                            className={cn(
+                              "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
+                              baselineMode === "html"
+                                ? "bg-primary text-primary-foreground"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            )}
+                          >
+                            <FileCode className="h-3 w-3" />
+                            HTML
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>HTML 渲染预览</TooltipContent>
+                      </Tooltip>
+                    )}
+                    {/* 设计稿按钮：始终显示 */}
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button
-                          onClick={() => setBaselineMode("html")}
-                          className={cn(
-                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
-                            baselineMode === "html"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                          )}
-                        >
-                          <FileCode className="h-3 w-3" />
-                          HTML
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>HTML 渲染预览</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          onClick={() => hasFigmaRender && setBaselineMode("png")}
+                          onClick={() => {
+                            if (hasFigmaRender) {
+                              console.log("[VerificationWorkbench] Switching to PNG mode, URL:", figmaRenderUrl);
+                              setBaselineMode("png");
+                            }
+                          }}
                           disabled={!hasFigmaRender}
                           className={cn(
                             "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
@@ -379,15 +452,16 @@ export function VerificationWorkbench({
                           )}
                         >
                           <Image className="h-3 w-3" />
-                          Design
+                          设计稿
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        {hasFigmaRender ? "Figma 原始设计稿" : "尚无设计稿图片"}
+                        {hasFigmaRender ? "Figma 原始设计稿（选中图层的截图）" : "尚无设计稿图片"}
                       </TooltipContent>
                     </Tooltip>
                   </div>
-                  {htmlStats && (
+                  {/* HTML 统计信息：仅在显示 HTML 时显示 */}
+                  {baselineMode === "html" && htmlStats && (
                     <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
                       <Tooltip>
                         <TooltipTrigger className="hover:text-foreground cursor-help">
@@ -412,35 +486,37 @@ export function VerificationWorkbench({
                     </div>
                   )}
                 </div>
-                {/* Actions */}
-                <div className="comparison-panel-actions flex gap-1 pointer-events-auto bg-background/80 backdrop-blur p-1 rounded border shadow-sm">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={openHtmlFolder}
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Open Output Folder</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={openHtmlBrowser}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Open in Browser</TooltipContent>
-                  </Tooltip>
-                </div>
+                {/* Actions - 仅在 Dev 模式且显示 HTML 时显示 */}
+                {devMode && baselineMode === "html" && (
+                  <div className="comparison-panel-actions flex gap-1 pointer-events-auto bg-background/80 backdrop-blur p-1 rounded border shadow-sm">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={openHtmlFolder}
+                        >
+                          <FolderOpen className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Open Output Folder</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={openHtmlBrowser}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Open in Browser</TooltipContent>
+                    </Tooltip>
+                  </div>
+                )}
               </div>
               <ZoomPanContainer
                 ref={leftContainerRef}
@@ -459,8 +535,8 @@ export function VerificationWorkbench({
                       src={figmaRenderUrl}
                       alt="Figma Design"
                       className="figma-design-preview w-full h-full object-contain"
-                      style={{
-                      }}
+                      onLoad={() => console.log("[VerificationWorkbench] Figma image loaded:", figmaRenderUrl)}
+                      onError={(e) => console.error("[VerificationWorkbench] Figma image load error:", figmaRenderUrl, e)}
                     />
                   )}
                 </div>
@@ -875,16 +951,39 @@ export function VerificationWorkbench({
           onValueChange={(v) => {
             setMainMode(v as any);
           }}
-          className="w-[400px]"
+          className={devMode ? "w-[400px]" : "w-[200px]"}
         >
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className={cn("grid w-full", devMode ? "grid-cols-3" : "grid-cols-1")}>
             <TabsTrigger value="comparison">Comparison</TabsTrigger>
-            <TabsTrigger value="dev-html">Dev (HTML)</TabsTrigger>
-            <TabsTrigger value="dev-react">Dev (React)</TabsTrigger>
+            {devMode && (
+              <>
+                <TabsTrigger value="dev-html">Dev (HTML)</TabsTrigger>
+                <TabsTrigger value="dev-react">Dev (React)</TabsTrigger>
+              </>
+            )}
           </TabsList>
         </Tabs>
-        <div className="w-[100px] flex justify-end">
-          <div className="flex bg-muted/50 rounded p-1 gap-1 mr-2">
+        <div className="w-[100px] flex justify-end items-center gap-2">
+          {/* Dev Mode Switch */}
+          <div className="dev-mode-switch flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Dev</span>
+                  <Switch
+                    checked={devMode}
+                    onCheckedChange={setDevMode}
+                    className="h-5 w-9"
+                  />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                {devMode ? "关闭 Dev 模式" : "开启 Dev 模式（显示 HTML 和 React 开发视图）"}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          {/* Refresh Button */}
+          <div className="flex bg-muted/50 rounded p-1 gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -899,6 +998,7 @@ export function VerificationWorkbench({
               <TooltipContent>Refresh Data</TooltipContent>
             </Tooltip>
           </div>
+          {/* Layout Toggle */}
           {mainMode === "comparison" && (
             <div className="flex bg-muted/50 rounded p-1 gap-1">
               <Tooltip>

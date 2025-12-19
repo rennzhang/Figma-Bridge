@@ -4,7 +4,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useTranslation } from "react-i18next";
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +36,6 @@ export function PreviewArea({
   selectedLayerId,
 }: PreviewAreaProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { t } = useTranslation();
   const { theme } = useTheme();
 
   // State for UI sync
@@ -290,7 +288,7 @@ export function PreviewArea({
               size="icon"
               className="h-8 w-8"
               onClick={onRefresh}
-              title={t("Refresh Data")}
+              title="刷新数据"
             >
               <RefreshCw className="h-4 w-4" />
             </Button>
@@ -307,7 +305,7 @@ export function PreviewArea({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {t("translations.toolbar.debug")}
+                  调试网格
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -360,7 +358,7 @@ export function PreviewArea({
             size="icon"
             className="h-8 w-8 rounded-full hover:bg-muted"
             onClick={() => adjustScale(-0.1)}
-            title={t("Zoom Out")}
+            title="缩小"
           >
             <Minus className="h-4 w-4" />
           </Button>
@@ -372,7 +370,7 @@ export function PreviewArea({
             size="icon"
             className="h-8 w-8 rounded-full hover:bg-muted"
             onClick={() => adjustScale(0.1)}
-            title={t("Zoom In")}
+            title="放大"
           >
             <Plus className="h-4 w-4" />
           </Button>
@@ -382,7 +380,7 @@ export function PreviewArea({
             size="icon"
             className="h-8 w-8 rounded-full hover:bg-muted"
             onClick={resetView}
-            title={t("Reset View")}
+            title="重置视图"
           >
             <RotateCcw className="h-4 w-4" />
           </Button>

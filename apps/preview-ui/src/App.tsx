@@ -14,7 +14,6 @@ import { PreviewArea } from "@/components/features/PreviewArea";
 import { LayerTree } from "@/components/features/LayerTree";
 import { FileExplorer } from "@/components/features/FileExplorer";
 import { SettingsView } from "@/components/features/SettingsView";
-import { useTranslation } from "react-i18next";
 import { FilesView } from "@/components/features/FilesView";
 import { VerificationWorkbench } from "@/components/features/VerificationWorkbench";
 import { SettingsSidebar } from "@/components/features/SettingsSidebar";
@@ -30,7 +29,6 @@ function AppContent() {
   const navigate = useNavigate();
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [files, setFiles] = useState<any[]>([]);
-  const { t } = useTranslation();
 
   // Determine current view from path
   const currentView = location.pathname.substring(1) || "layers";
@@ -96,12 +94,12 @@ function AppContent() {
       case "layers":
         return (
           <Sidebar
-            title={t("translations.sidebar.layers")}
+            title="图层"
             onCollapse={onCollapse}
             hideHeader
             headerContent={
               <Input
-                placeholder={t("translations.properties.filter")}
+                placeholder="筛选..."
                 className="h-8"
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -128,7 +126,7 @@ function AppContent() {
       case "settings":
         return (
           <Sidebar
-            title={t("translations.sidebar.settings")}
+            title="设置"
             onCollapse={onCollapse}
             hideHeader
           >
@@ -138,7 +136,7 @@ function AppContent() {
       default:
         return (
           <Sidebar title={currentView} onCollapse={onCollapse}>
-            <div className="p-4">{t("translations.app.notImplemented")}</div>
+            <div className="p-4">功能未实现</div>
           </Sidebar>
         );
     }
@@ -158,10 +156,10 @@ function AppContent() {
         <div className="flex h-full items-center justify-center bg-muted/20">
           <div className="text-center">
             <h2 className="text-lg font-semibold">
-              {t("translations.app.connecting")}
+              正在连接...
             </h2>
             <p className="text-muted-foreground">
-              {t("translations.app.ensureServer")}
+              请确保 Figma Bridge 服务器正在运行
             </p>
           </div>
         </div>
@@ -198,7 +196,7 @@ function AppContent() {
     if (currentView === "settings") {
       return <Header title="设置" />;
     }
-    return <Header title={t(`translations.sidebar.${currentView}`)} />;
+    return <Header title={currentView} />;
   };
 
   return (
@@ -222,11 +220,11 @@ export default function App() {
         <TooltipProvider>
           <Router>
             <Routes>
-              <Route path="/" element={<Navigate to="/layers" replace />} />
+              <Route path="/" element={<Navigate to="/react-compare" replace />} />
               <Route path="/layers" element={<AppContent />} />
               <Route path="/react-compare" element={<AppContent />} />
               <Route path="/settings" element={<AppContent />} />
-              <Route path="*" element={<Navigate to="/layers" replace />} />
+              <Route path="*" element={<Navigate to="/react-compare" replace />} />
             </Routes>
           </Router>
         </TooltipProvider>

@@ -23,19 +23,15 @@ function getFileIcon(name: string) {
   return <FileCode className="h-4 w-4" />;
 }
 
-import { useTranslation } from "react-i18next";
-
 export function FileExplorer({
   files,
   selectedFile,
   onSelect,
 }: FileExplorerProps) {
-  const { t } = useTranslation();
-
   if (!files || files.length === 0) {
     return (
       <div className="p-4 text-sm text-muted-foreground text-center">
-        {t("translations.files.noFiles")}
+        暂无文件
       </div>
     );
   }

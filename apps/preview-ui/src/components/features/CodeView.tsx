@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import {
   Tooltip,
   TooltipContent,
@@ -31,7 +30,6 @@ export function CodeView({ filePath }: CodeViewProps) {
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { t } = useTranslation();
 
   useEffect(() => {
     if (!filePath) {
@@ -82,7 +80,7 @@ export function CodeView({ filePath }: CodeViewProps) {
   if (!filePath) {
     return (
       <div className="flex h-full items-center justify-center bg-muted/20 text-muted-foreground">
-        {t("translations.files.selectFile")}
+        请选择一个文件
       </div>
     );
   }
@@ -115,7 +113,7 @@ export function CodeView({ filePath }: CodeViewProps) {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {t("translations.toolbar.openDirectory")}
+                打开目录
               </TooltipContent>
             </Tooltip>
 
@@ -135,9 +133,7 @@ export function CodeView({ filePath }: CodeViewProps) {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {copied
-                  ? t("translations.toolbar.copied")
-                  : t("translations.toolbar.copyCode")}
+                {copied ? "已复制" : "复制代码"}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

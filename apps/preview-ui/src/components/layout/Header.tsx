@@ -7,7 +7,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useTranslation } from "react-i18next";
 
 interface HeaderProps {
   title?: React.ReactNode;
@@ -16,7 +15,6 @@ interface HeaderProps {
 
 export function Header({ title, actions }: HeaderProps) {
   const { theme, setTheme } = useTheme();
-  const { t } = useTranslation();
 
   return (
     <div className="flex h-12 items-center justify-between border-b bg-background px-4">
@@ -42,7 +40,7 @@ export function Header({ title, actions }: HeaderProps) {
                 )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{t("translations.toolbar.theme")}</TooltipContent>
+            <TooltipContent>主题切换</TooltipContent>
           </Tooltip>
         </TooltipProvider>
       </div>

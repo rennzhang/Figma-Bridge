@@ -1,33 +1,31 @@
-import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Settings, Download, Database, Info } from "lucide-react";
 
 export function SettingsSidebar() {
-  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get("tab") || "preferences";
 
   const tabs = [
     {
       id: "preferences",
-      label: t("translations.settings.preferences"),
+      label: "偏好设置",
       icon: Settings,
     },
     {
       id: "export",
-      label: t("translations.settings.tabs.export"),
+      label: "导出设置",
       icon: Download,
     },
     {
       id: "cache",
-      label: t("translations.settings.cache"),
+      label: "缓存管理",
       icon: Database,
     },
     {
       id: "about",
-      label: t("translations.settings.about"),
+      label: "关于",
       icon: Info,
     },
   ];

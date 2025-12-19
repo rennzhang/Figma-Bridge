@@ -1,5 +1,3 @@
-import { TFunction } from "i18next";
-
 export interface Node {
     id: string;
     name: string;
@@ -179,7 +177,7 @@ function getAutoLayout(node: Node) {
     return { layout, child };
 }
 
-function extractPositionSection(node: Node, t: TFunction): PropertySection {
+function extractPositionSection(node: Node): PropertySection {
     const dims = getElementDims(node);
     let rotationDeg = 0;
     try {
@@ -196,7 +194,7 @@ function extractPositionSection(node: Node, t: TFunction): PropertySection {
     } catch { }
     const isRelative = !!(node && node.layout && node.layout.position === 'relative');
     return {
-        title: t('translations.properties.sections.position'),
+        title: '位置',
         type: 'position',
         data: {
             x: isRelative ? '—' : Number(dims.x).toFixed(0),
@@ -206,7 +204,7 @@ function extractPositionSection(node: Node, t: TFunction): PropertySection {
     };
 }
 
-function extractLayoutSection(node: Node, t: TFunction): PropertySection {
+function extractLayoutSection(node: Node): PropertySection {
     const dims = getElementDims(node);
     const layout = node && node.layout ? node.layout : {};
     const isFlex = String(layout.display || '').toLowerCase() === 'flex';
@@ -240,7 +238,7 @@ function extractLayoutSection(node: Node, t: TFunction): PropertySection {
     const gap = typeof layout.gap === 'number' ? layout.gap : 0;
 
     return {
-        title: t('translations.properties.sections.layout'),
+        title: '布局',
         type: 'layout',
         data: {
             w: typeof dims.w === 'number' ? Number(dims.w).toFixed(0) : '',
@@ -261,7 +259,7 @@ function extractLayoutSection(node: Node, t: TFunction): PropertySection {
     };
 }
 
-function extractAppearanceSection(node: Node, t: TFunction): PropertySection {
+function extractAppearanceSection(node: Node): PropertySection {
     const opacityRaw = node?.style?.raw?.opacity;
     const opacity = (opacityRaw !== undefined) ? Math.round(opacityRaw * 100) : 100;
     let cornerRadius = '';
@@ -275,7 +273,7 @@ function extractAppearanceSection(node: Node, t: TFunction): PropertySection {
         else if (Array.isArray(r.corners)) cornerRadius = r.corners.map((v: any) => (v ?? 0)).join(' ');
     }
     return {
-        title: t('translations.properties.sections.appearance'),
+        title: '外观',
         type: 'appearance',
         data: {
             opacity,
@@ -284,7 +282,7 @@ function extractAppearanceSection(node: Node, t: TFunction): PropertySection {
     };
 }
 
-function extractFillSection(node: Node, t: TFunction): PropertySection {
+function extractFillSection(node: Node): PropertySection {
     const fills: any[] = [];
     const rawStyle = node?.style?.raw;
     if (rawStyle?.fills && rawStyle.fills.length > 0) {
@@ -308,13 +306,13 @@ function extractFillSection(node: Node, t: TFunction): PropertySection {
     }
 
     return {
-        title: t('translations.properties.sections.fill'),
+        title: '填充',
         type: 'fill',
         data: { fills }
     };
 }
 
-function extractStrokeSection(node: Node, t: TFunction): PropertySection {
+function extractStrokeSection(node: Node): PropertySection {
     const strokes: any[] = [];
 
     const rawStyle = node?.style?.raw;
@@ -342,7 +340,7 @@ function extractStrokeSection(node: Node, t: TFunction): PropertySection {
     const strokeAlign = rawStyle?.strokeAlign ?? 'INSIDE';
 
     return {
-        title: t('translations.properties.sections.stroke'),
+        title: '描边',
         type: 'stroke',
         data: {
             strokes,
@@ -352,7 +350,7 @@ function extractStrokeSection(node: Node, t: TFunction): PropertySection {
     };
 }
 
-function extractEffectsSection(node: Node, t: TFunction): PropertySection {
+function extractEffectsSection(node: Node): PropertySection {
     const effects: any[] = [];
     const rawStyle = node?.style?.raw;
     if (rawStyle?.effects && rawStyle.effects.length > 0) {
@@ -362,18 +360,18 @@ function extractEffectsSection(node: Node, t: TFunction): PropertySection {
         })));
     }
     return {
-        title: t('translations.properties.sections.effects'),
+        title: '效果',
         type: 'effects',
         data: { effects }
     };
 }
 
-function extractRenderBoundsSection(node: Node, t: TFunction): PropertySection | null {
+function extractRenderBoundsSection(node: Node): PropertySection | null {
     const rb = getRenderBounds(node);
     if (!rb) return null;
 
     return {
-        title: t('translations.properties.sections.renderBounds'),
+        title: '渲染边界',
         rows: [
             { label: 'Width', value: `${rb.w.toFixed(2)}px` },
             { label: 'Height', value: `${rb.h.toFixed(2)}px` },
@@ -383,7 +381,7 @@ function extractRenderBoundsSection(node: Node, t: TFunction): PropertySection |
     };
 }
 
-function extractAutoLayoutSection(node: Node, t: TFunction): PropertySection[] {
+function extractAutoLayoutSection(node: Node): PropertySection[] {
     const { layout, child } = getAutoLayout(node);
     const sections: PropertySection[] = [];
 
@@ -406,7 +404,7 @@ function extractAutoLayoutSection(node: Node, t: TFunction): PropertySection[] {
         if (layout.counterAxisSpacing !== undefined && layout.counterAxisSpacing !== null) {
             rows.push({ label: 'Counter Spacing', value: `${layout.counterAxisSpacing}px` });
         }
-        sections.push({ title: t('translations.properties.sections.autoLayout'), rows });
+        sections.push({ title: '自动布局', rows });
     }
 
     if (child) {
@@ -414,13 +412,13 @@ function extractAutoLayoutSection(node: Node, t: TFunction): PropertySection[] {
         if (child.layoutAlign) rows.push({ label: 'Align', value: child.layoutAlign });
         if (child.layoutGrow !== undefined) rows.push({ label: 'Grow', value: String(child.layoutGrow) });
         if (child.layoutPositioning) rows.push({ label: 'Positioning', value: child.layoutPositioning });
-        if (rows.length) sections.push({ title: t('translations.properties.sections.layoutChild'), rows });
+        if (rows.length) sections.push({ title: '子元素布局', rows });
     }
 
     return sections;
 }
 
-function extractTextSection(node: Node, t: TFunction): PropertySection | null {
+function extractTextSection(node: Node): PropertySection | null {
     if (!node || !node.text) return null;
 
     const text = node.text;
@@ -451,10 +449,10 @@ function extractTextSection(node: Node, t: TFunction): PropertySection | null {
         rows.push({ label: 'P Spacing', value: `${text.paragraphSpacing}px` });
     }
 
-    return rows.length > 0 ? { title: t('translations.properties.sections.text'), rows } : null;
+    return rows.length > 0 ? { title: '文本', rows } : null;
 }
 
-async function extractTextStylesSection(node: Node, t: TFunction): Promise<PropertySection | null> {
+async function extractTextStylesSection(node: Node): Promise<PropertySection | null> {
     if (!node || !node.text || !Array.isArray(node.text.segments)) return null;
 
     const segments = node.text.segments;
@@ -506,33 +504,33 @@ async function extractTextStylesSection(node: Node, t: TFunction): Promise<Prope
         rows.push({ label: 'Size', value: sizeStr });
     }
 
-    return rows.length > 0 ? { title: t('translations.properties.sections.typography'), rows } : null;
+    return rows.length > 0 ? { title: '排版', rows } : null;
 }
 
-function extractChildrenSection(node: Node, t: TFunction): PropertySection | null {
+function extractChildrenSection(node: Node): PropertySection | null {
     const kids = (node && node.content && node.content.type === 'children' && Array.isArray(node.content.nodes))
         ? node.content.nodes
         : null;
     if (kids && kids.length > 0) {
-        return { title: t('translations.properties.sections.children'), rows: [{ label: 'Count', value: String(kids.length) }] };
+        return { title: '子元素', rows: [{ label: 'Count', value: String(kids.length) }] };
     }
     return null;
 }
 
-export async function extractProperties(node: Node, t: TFunction): Promise<PropertySection[]> {
+export async function extractProperties(node: Node): Promise<PropertySection[]> {
     const sections = [
-        extractPositionSection(node, t),
-        extractLayoutSection(node, t),
-        extractAppearanceSection(node, t),
-        extractFillSection(node, t),
-        extractStrokeSection(node, t),
-        extractEffectsSection(node, t),
-        extractRenderBoundsSection(node, t),
+        extractPositionSection(node),
+        extractLayoutSection(node),
+        extractAppearanceSection(node),
+        extractFillSection(node),
+        extractStrokeSection(node),
+        extractEffectsSection(node),
+        extractRenderBoundsSection(node),
         // extractFillsSection(node), // Redundant with extractFillSection
-        ...extractAutoLayoutSection(node, t),
-        extractTextSection(node, t),
-        await extractTextStylesSection(node, t),
-        extractChildrenSection(node, t)
+        ...extractAutoLayoutSection(node),
+        extractTextSection(node),
+        await extractTextStylesSection(node),
+        extractChildrenSection(node)
     ].filter(Boolean) as PropertySection[];
     return sections;
 }

@@ -11,7 +11,6 @@ import {
   Settings,
   SplitSquareHorizontal,
 } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
 
 interface ActivityBarProps {
@@ -23,7 +22,6 @@ export function ActivityBar({
   onToggleSidebar,
   isSidebarCollapsed,
 }: ActivityBarProps) {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -43,7 +41,7 @@ export function ActivityBar({
   };
 
   const mainItems = [
-    { id: "layers", icon: Layers, label: t("translations.sidebar.layers") },
+    // { id: "layers", icon: Layers, label: t("translations.sidebar.layers") }, // 已隐藏
     {
       id: "react-compare",
       icon: SplitSquareHorizontal,
@@ -54,7 +52,7 @@ export function ActivityBar({
   const settingsItem = {
     id: "settings",
     icon: Settings,
-    label: t("translations.sidebar.settings"),
+    label: "设置",
   };
 
   return (

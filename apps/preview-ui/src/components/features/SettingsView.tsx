@@ -14,20 +14,15 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Loader2 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
-import { useTranslation } from "react-i18next";
 
 export function SettingsView() {
   const { theme, setTheme } = useTheme();
-  const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const currentTab = searchParams.get("tab") || "preferences";
 
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<any>({});
   const [exportConfig, setExportConfig] = useState<any>({});
-  const [languages, setLanguages] = useState<{ code: string; name: string }[]>(
-    []
-  );
   const [cacheStats, setCacheStats] = useState<any>({
     images: { count: 0, totalSize: 0 },
     svgs: { count: 0, totalSize: 0 },
@@ -38,34 +33,15 @@ export function SettingsView() {
     loadSettings();
     loadExportConfig();
     fetchCacheStats();
-    fetchLanguages();
   }, []);
-
-  const fetchLanguages = async () => {
-    try {
-      const res = await fetch("/api/languages");
-      if (res.ok) {
-        const data = await res.json();
-        setLanguages(data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch languages", err);
-    }
-  };
 
   const loadSettings = () => {
     try {
       const stored = localStorage.getItem("bridge-settings");
       const defaults = {
-        language: "en",
         useOnlineFonts: true,
       };
       setSettings(stored ? { ...defaults, ...JSON.parse(stored) } : defaults);
-      // Sync i18n language
-      const lang = stored ? JSON.parse(stored).language : "en";
-      if (lang && i18n.language !== lang) {
-        i18n.changeLanguage(lang);
-      }
     } catch (err) {
       console.error("Failed to load settings", err);
     }
@@ -103,10 +79,6 @@ export function SettingsView() {
   const updateSetting = async (key: string, value: any) => {
     const newSettings = { ...settings, [key]: value };
     setSettings(newSettings);
-
-    if (key === "language") {
-      i18n.changeLanguage(value);
-    }
 
     try {
       const stored = localStorage.getItem("bridge-settings");
@@ -173,10 +145,10 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.settings.appearance.title")}
+                  外观设置
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {t("translations.settings.appearance.desc")}
+                  自定义应用的外观和感觉
                 </p>
               </div>
               <Separator />
@@ -184,7 +156,7 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
                     <Label htmlFor="theme">
-                      {t("translations.preferences.theme")}
+                      主题
                     </Label>
                   </div>
                   <Select
@@ -192,40 +164,18 @@ export function SettingsView() {
                     onValueChange={(val: any) => setTheme(val)}
                   >
                     <SelectTrigger className="w-[180px]">
-                      <SelectValue placeholder="Select theme" />
+                      <SelectValue placeholder="选择主题" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="light">
-                        {t("translations.preferences.light")}
+                        浅色
                       </SelectItem>
                       <SelectItem value="dark">
-                        {t("translations.preferences.dark")}
+                        深色
                       </SelectItem>
                       <SelectItem value="system">
-                        {t("translations.settings.preferences.system")}
+                        跟随系统
                       </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="language">
-                      {t("translations.preferences.language")}
-                    </Label>
-                  </div>
-                  <Select
-                    value={settings.language || "en"}
-                    onValueChange={(val) => updateSetting("language", val)}
-                  >
-                    <SelectTrigger className="w-[180px]">
-                      <SelectValue placeholder="Select language" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {languages.map((lang) => (
-                        <SelectItem key={lang.code} value={lang.code}>
-                          {lang.name}
-                        </SelectItem>
-                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -235,20 +185,20 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.settings.editor.title")}
+                  编辑器设置
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {t("translations.settings.editor.desc")}
+                  配置编辑器的行为
                 </p>
               </div>
               <Separator />
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
                   <Label htmlFor="online-fonts">
-                    {t("translations.preferences.onlineFonts")}
+                    使用在线字体
                   </Label>
                   <p className="text-sm text-muted-foreground">
-                    {t("translations.preferences.onlineFontsDesc")}
+                    启用在线字体加载以获得更好的视觉体验
                   </p>
                 </div>
                 <Switch
@@ -268,10 +218,10 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.settings.units.title")}
+                  单位设置
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {t("translations.settings.units.desc")}
+                  配置导出时的单位转换
                 </p>
               </div>
               <Separator />
@@ -279,7 +229,7 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
                     <Label htmlFor="rem-conversion">
-                      {t("translations.settings.units.convertRem")}
+                      转换为 rem 单位
                     </Label>
                   </div>
                   <Switch
@@ -296,7 +246,7 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
                     <Label htmlFor="rem-base">
-                      {t("translations.settings.units.remBase")}
+                      rem 基准值
                     </Label>
                   </div>
                   <Input
@@ -318,17 +268,17 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.settings.framework.title")}
+                  框架设置
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {t("translations.settings.framework.desc")}
+                  选择目标框架版本
                 </p>
               </div>
               <Separator />
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
                   <Label htmlFor="tailwind-version">
-                    {t("translations.settings.framework.tailwindVersion")}
+                    Tailwind CSS 版本
                   </Label>
                 </div>
                 <Select
@@ -342,9 +292,7 @@ export function SettingsView() {
                 >
                   <SelectTrigger className="w-[180px]">
                     <SelectValue
-                      placeholder={t(
-                        "translations.settings.framework.selectVersion"
-                      )}
+                      placeholder="选择版本"
                     />
                   </SelectTrigger>
                   <SelectContent>
@@ -362,10 +310,10 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.cache.statistics")}
+                  缓存统计
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Manage local cache for images and SVGs.
+                  管理图片和 SVG 的本地缓存
                 </p>
               </div>
               <Separator />
@@ -373,10 +321,10 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
                     <div className="text-sm font-medium">
-                      {t("translations.cache.pngImages")}
+                      PNG 图片
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {cacheStats.images?.count || 0} files (
+                      {cacheStats.images?.count || 0} 个文件 (
                       {formatBytes(cacheStats.images?.totalSize || 0)})
                     </div>
                   </div>
@@ -384,10 +332,10 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
                     <div className="text-sm font-medium">
-                      {t("translations.cache.svgFiles")}
+                      SVG 文件
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {cacheStats.svgs?.count || 0} files (
+                      {cacheStats.svgs?.count || 0} 个文件 (
                       {formatBytes(cacheStats.svgs?.totalSize || 0)})
                     </div>
                   </div>
@@ -395,10 +343,10 @@ export function SettingsView() {
                 <div className="flex items-center justify-between rounded-lg border p-4 border-destructive/20 bg-destructive/5">
                   <div className="space-y-1">
                     <Label className="text-destructive">
-                      {t("translations.cache.clear")}
+                      清除缓存
                     </Label>
                     <p className="text-sm text-muted-foreground">
-                      {t("translations.cache.clearDesc")}
+                      清除所有缓存文件以释放空间
                     </p>
                   </div>
                   <Button
@@ -409,7 +357,7 @@ export function SettingsView() {
                     {loading && (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     )}
-                    {t("translations.cache.clear")}
+                    清除缓存
                   </Button>
                 </div>
               </div>
@@ -422,31 +370,31 @@ export function SettingsView() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-lg font-medium">
-                  {t("translations.settings.about.title")}
+                  关于
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Information about the application.
+                  应用程序信息
                 </p>
               </div>
               <Separator />
               <div className="grid gap-4">
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <span className="font-medium">
-                    {t("translations.settings.version")}
+                    版本
                   </span>
                   <span className="text-muted-foreground">1.0.0</span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <span className="font-medium">
-                    {t("translations.settings.about.license")}
+                    许可证
                   </span>
                   <span className="text-muted-foreground">
-                    {t("translations.settings.mitLicense")}
+                    MIT 许可证
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <span className="font-medium">
-                    {t("translations.settings.contact")}
+                    联系方式
                   </span>
                   <span className="text-muted-foreground">
                     renzhang@example.com

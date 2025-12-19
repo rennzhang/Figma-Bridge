@@ -10,7 +10,6 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useTranslation } from "react-i18next";
 
 export function PropertiesPanel() {
   const { state, selectedLayerId } = usePreview();
@@ -18,7 +17,6 @@ export function PropertiesPanel() {
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
   >({});
-  const { t } = useTranslation();
 
   useEffect(() => {
     async function loadProperties() {
@@ -29,7 +27,7 @@ export function PropertiesPanel() {
 
       const node = findNodeByIdInIR(selectedLayerId, state.ir);
       if (node) {
-        const extracted = await extractProperties(node, t);
+        const extracted = await extractProperties(node);
         setSections(extracted);
 
         // Expand all by default initially
@@ -42,7 +40,7 @@ export function PropertiesPanel() {
     }
 
     loadProperties();
-  }, [selectedLayerId, state.ir, t]);
+  }, [selectedLayerId, state.ir]);
 
   const toggleSection = (title: string) => {
     setExpandedSections((prev) => ({
@@ -54,7 +52,7 @@ export function PropertiesPanel() {
   if (!selectedLayerId) {
     return (
       <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
-        {t("translations.properties.selectLayer")}
+        请选择一个图层
       </div>
     );
   }

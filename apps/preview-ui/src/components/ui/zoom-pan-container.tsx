@@ -11,7 +11,6 @@ import React, {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Minus, Plus, RotateCcw, Maximize, Scan } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
 export interface Transform {
   x: number;
@@ -93,7 +92,6 @@ export const ZoomPanContainer = forwardRef<
   },
   ref
 ) {
-  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const instanceId = useRef({});
@@ -343,7 +341,7 @@ export const ZoomPanContainer = forwardRef<
           size="icon"
           className="h-7 w-7 rounded-full hover:bg-muted"
           onClick={() => adjustScale(-0.1)}
-          title={t("Zoom Out")}
+          title="缩小"
         >
           <Minus className="h-3.5 w-3.5" />
         </Button>
@@ -355,7 +353,7 @@ export const ZoomPanContainer = forwardRef<
           size="icon"
           className="h-7 w-7 rounded-full hover:bg-muted"
           onClick={() => adjustScale(0.1)}
-          title={t("Zoom In")}
+          title="放大"
         >
           <Plus className="h-3.5 w-3.5" />
         </Button>
@@ -365,7 +363,7 @@ export const ZoomPanContainer = forwardRef<
           size="icon"
           className="h-7 w-7 rounded-full hover:bg-muted"
           onClick={fitToScreen}
-          title={t("Fit to Screen")}
+          title="适应屏幕"
         >
           <Scan className="h-3.5 w-3.5" />
         </Button>
@@ -374,7 +372,7 @@ export const ZoomPanContainer = forwardRef<
           size="icon"
           className="h-7 w-7 rounded-full hover:bg-muted"
           onClick={resetView}
-          title={t("Reset View (100%)")}
+          title="重置视图 (100%)"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </Button>

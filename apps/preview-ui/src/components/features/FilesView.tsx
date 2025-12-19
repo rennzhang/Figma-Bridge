@@ -1,5 +1,4 @@
 import { useEffect, useState, useRef } from "react";
-import { useTranslation } from "react-i18next";
 import {
   Loader2,
   ExternalLink,
@@ -53,7 +52,6 @@ export function FilesView({
   const [content, setContent] = useState<string>("");
   const [initialContent, setInitialContent] = useState<string>("");
   const [loading, setLoading] = useState(false);
-  const { t } = useTranslation();
   const { theme } = useTheme();
   const { state, updateState, setSelectedLayerId, selectedLayerId } =
     usePreview();
@@ -323,7 +321,7 @@ export function FilesView({
   if (!filePath) {
     return (
       <div className="flex h-full items-center justify-center bg-muted/20 text-muted-foreground">
-        {t("translations.files.selectFile")}
+        请选择一个文件
       </div>
     );
   }
@@ -409,7 +407,7 @@ export function FilesView({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {t("translations.files.openInBrowser")}
+                    在浏览器中打开
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -427,7 +425,7 @@ export function FilesView({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {t("translations.files.openInFileManager")}
+                    打开文件夹
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -460,7 +458,7 @@ export function FilesView({
                       <FileCode className="h-8 w-8 opacity-50" />
                     </div>
                     <h3 className="files-view-source-title mb-2 text-lg font-medium text-foreground">
-                      {t("translations.files.sourceCodeOnly")}
+                      仅源代码
                     </h3>
                     <p className="files-view-source-hint max-w-xs text-sm">
                       选择 Page.tsx、PageRaw.tsx 或 Component_xxx.tsx
@@ -482,10 +480,10 @@ export function FilesView({
                     <FileCode className="h-8 w-8 opacity-50" />
                   </div>
                   <h3 className="files-view-source-title mb-2 text-lg font-medium text-foreground">
-                    {t("translations.files.sourceCodeOnly")}
+                    仅源代码
                   </h3>
                   <p className="files-view-source-hint max-w-xs text-sm">
-                    {t("translations.files.selectComponentHint")}
+                    选择 Component_xxx.tsx 文件查看预览
                   </p>
                 </div>
               ) : (
