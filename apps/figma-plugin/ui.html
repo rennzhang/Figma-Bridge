@@ -3,207 +3,331 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BRIDGE — PLUGIN</title>
+    <title>Figma Bridge</title>
     <style>
       :root {
-        --bg: #ffffff;
-        --fg: #000000;
+        --bg: #0a0a0f;
+        --bg-card: #141419;
+        --bg-hover: #1a1a22;
+        --fg: #ffffff;
+        --fg-muted: #8b8b9a;
+        --primary: #6366f1;
+        --primary-glow: rgba(99, 102, 241, 0.3);
+        --success: #22c55e;
+        --success-glow: rgba(34, 197, 94, 0.2);
+        --error: #ef4444;
+        --border: #2a2a35;
+        --gradient-1: linear-gradient(135deg, #6366f1, #8b5cf6, #a855f7);
+        --gradient-2: linear-gradient(135deg, #22c55e, #10b981);
       }
-      body {
+
+      * {
+        box-sizing: border-box;
         margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
         background: var(--bg);
         color: var(--fg);
-        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        font-size: 12px;
+        font-size: 13px;
+        line-height: 1.5;
+        min-height: 100vh;
       }
-      main {
+
+      .plugin-container {
         padding: 16px;
         display: flex;
         flex-direction: column;
         gap: 16px;
       }
-      .top-bar {
+
+      /* Header */
+      .header {
         display: flex;
+        align-items: center;
         justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-      }
-      .status {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 600;
-      }
-      .status span {
-        font-weight: 400;
-        letter-spacing: 0.03em;
-      }
-      .status .linked {
-        color: #00aa00;
-      }
-      .status .offline {
-        color: #cc0000;
-      }
-      .log {
-        padding: 4px 0;
-        font-weight: 500;
-        letter-spacing: 0.02em;
-        min-height: auto;
-      }
-      .btn {
-        background: var(--bg);
-        color: var(--fg);
-        border: 1px solid #000;
-        height: 44px;
-        font-family: inherit;
-        font-size: inherit;
-        letter-spacing: inherit;
-        text-transform: inherit;
-        font-weight: 600;
-        cursor: pointer;
-        width: 100%;
-      }
-      .btn:hover {
-        background: #000;
-        color: #fff;
-      }
-      .icon-links {
-        display: flex;
-        gap: 8px;
-        justify-content: center;
-        align-items: center;
-      }
-      .icon-btn {
-        background: var(--bg);
-        color: var(--fg);
-        border: 1px solid #000;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.15s;
-      }
-      .icon-btn:hover {
-        background: #000;
-      }
-      .icon-btn svg {
-        width: 12px;
-        height: 12px;
-        fill: var(--fg);
-        transition: fill 0.15s;
-      }
-      .icon-btn:hover svg {
-        fill: #fff;
       }
 
-      /* 配置面板样式 */
-      .config-section {
-        border-top: 1px solid #e0e0e0;
-        padding-top: 16px;
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
       }
-      .config-title {
+
+      .logo-icon {
+        width: 32px;
+        height: 32px;
+        background: var(--gradient-1);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 14px;
+        box-shadow: 0 4px 12px var(--primary-glow);
+      }
+
+      .logo-text {
+        font-size: 16px;
         font-weight: 600;
-        margin-bottom: 12px;
-        letter-spacing: 0.04em;
+        letter-spacing: -0.02em;
       }
-      .radio-group {
+
+      .logo-text span {
+        background: var(--gradient-1);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      /* Status Card */
+      .status-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .status-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--fg-muted);
+        transition: all 0.3s ease;
+      }
+
+      .status-dot.connected {
+        background: var(--success);
+        box-shadow: 0 0 8px var(--success-glow), 0 0 16px var(--success-glow);
+        animation: pulse 2s infinite;
+      }
+
+      .status-dot.offline {
+        background: var(--error);
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.6; }
+      }
+
+      .status-label {
+        color: var(--fg-muted);
+        font-size: 12px;
+      }
+
+      .status-value {
+        font-weight: 500;
+        font-size: 13px;
+      }
+
+      .status-value.connected {
+        color: var(--success);
+      }
+
+      .status-value.offline {
+        color: var(--error);
+      }
+
+      /* Action Buttons */
+      .action-group {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 10px;
       }
-      .radio-item {
+
+      .btn {
+        position: relative;
         display: flex;
-        align-items: flex-start;
+        align-items: center;
+        justify-content: center;
         gap: 8px;
-        cursor: pointer;
-        padding: 8px;
-        border: 1px solid transparent;
-        transition: all 0.15s;
-      }
-      .radio-item:hover {
-        background: #f5f5f5;
-        border-color: #e0e0e0;
-      }
-      .radio-item input[type="radio"] {
-        margin-top: 2px;
-        cursor: pointer;
-      }
-      .radio-label {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        cursor: pointer;
-      }
-      .radio-label-title {
+        padding: 14px 20px;
+        border: none;
+        border-radius: 10px;
+        font-family: inherit;
+        font-size: 14px;
         font-weight: 600;
-        letter-spacing: 0.03em;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        overflow: hidden;
       }
-      .radio-label-desc {
-        font-size: 10px;
-        font-weight: 400;
-        text-transform: none;
-        letter-spacing: 0.02em;
-        color: #666;
-        line-height: 1.4;
+
+      .btn-primary {
+        background: var(--gradient-1);
+        color: var(--fg);
+        box-shadow: 0 4px 16px var(--primary-glow);
       }
-      .radio-item input[type="radio"]:checked + .radio-label .radio-label-title {
-        color: #00aa00;
+
+      .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 24px var(--primary-glow);
+      }
+
+      .btn-primary:active {
+        transform: translateY(0);
+      }
+
+      .btn-primary::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+        pointer-events: none;
+      }
+
+      .btn-secondary {
+        background: var(--bg-card);
+        color: var(--fg);
+        border: 1px solid var(--border);
+      }
+
+      .btn-secondary:hover {
+        background: var(--bg-hover);
+        border-color: var(--primary);
+      }
+
+      .btn-icon {
+        width: 18px;
+        height: 18px;
+        opacity: 0.9;
+      }
+
+      /* Features List */
+      .features {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+
+      .feature-item {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--fg-muted);
+      }
+
+      .feature-icon {
+        width: 16px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--primary);
+        background: var(--gradient-1);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        font-size: 12px;
+      }
+
+      /* Footer */
+      .footer {
+        text-align: center;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        color: var(--fg-muted);
+        font-size: 11px;
+      }
+
+      .footer a {
+        color: var(--primary);
+        text-decoration: none;
+      }
+
+      .footer a:hover {
+        text-decoration: underline;
       }
     </style>
   </head>
   <body>
-    <main>
-      <div class="top-bar">
-        <div class="status">Server <span id="conn">CHECKING…</span></div>
-        <div class="icon-links">
-          <button class="icon-btn" onclick="window.open('https://x.com/naaaarukaru')" title="Follow on X">
-            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-            </svg>
-          </button>
-          <button class="icon-btn" onclick="window.open('https://github.com/kingkongshot/Figma-Bridge')" title="Star on GitHub">
-            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"/>
-            </svg>
-          </button>
+    <div class="plugin-container">
+      <!-- Header -->
+      <div class="header">
+        <div class="logo">
+          <div class="logo-icon">F→</div>
+          <div class="logo-text">Figma<span>Bridge</span></div>
         </div>
       </div>
-      <button class="btn" onclick="window.open('http://localhost:7788/index.html')">Open Preview</button>
 
-      <!-- 导出模式配置 -->
-      <div class="config-section export-mode-config">
-        <div class="config-title">Export Mode</div>
-        <div class="radio-group">
-          <label class="radio-item">
-            <input type="radio" name="exportMode" value="local" />
-            <div class="radio-label">
-              <div class="radio-label-title">Local</div>
-              <div class="radio-label-desc">Full utility CSS, zero dependencies, offline-ready</div>
-            </div>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="exportMode" value="tailwind-cdn" checked />
-            <div class="radio-label">
-              <div class="radio-label-title">Tailwind CDN</div>
-              <div class="radio-label-desc">Inject CDN script, minimal local CSS for fallback</div>
-            </div>
-          </label>
+      <!-- Status Card -->
+      <div class="status-card">
+        <div class="status-left">
+          <div class="status-dot" id="statusDot"></div>
+          <div>
+            <div class="status-label">服务器状态</div>
+            <div class="status-value" id="statusText">检测中...</div>
+          </div>
         </div>
       </div>
-    </main>
+
+      <!-- Action Buttons -->
+      <div class="action-group">
+        <button class="btn btn-primary" id="generateBtn">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+          一键生成代码
+        </button>
+        <button class="btn btn-secondary" onclick="window.open('http://localhost:7788/index.html')">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          打开预览面板
+        </button>
+      </div>
+
+      <!-- Features -->
+      <div class="features">
+        <div class="feature-item">
+          <span class="feature-icon">⚡</span>
+          <span>实时同步</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🎨</span>
+          <span>Tailwind CSS</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">⚛️</span>
+          <span>React 组件</span>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">📦</span>
+          <span>一键导出</span>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        Figma Bridge v1.0 • 设计到代码的桥梁
+      </div>
+    </div>
 
     <script>
       const server = 'http://localhost:7788';
-      const connEl = document.getElementById('conn');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const generateBtn = document.getElementById('generateBtn');
 
-      // ============ 导出配置管理 ============
-      let exportConfig = {
+      // ============ 导出配置（固定为 Tailwind CDN） ============
+      const exportConfig = {
         mode: 'tailwind-cdn',
         tailwind: {
           version: 'v3',
@@ -212,76 +336,27 @@
         }
       };
 
-      // 从本地存储加载配置
-      function loadExportConfig() {
-        try {
-          const saved = localStorage.getItem('figma-bridge-export-config');
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            exportConfig = { ...exportConfig, ...parsed };
-            // 更新 UI
-            const radio = document.querySelector(`input[name="exportMode"][value="${exportConfig.mode}"]`);
-            if (radio) radio.checked = true;
-          }
-        } catch (e) {
-          console.warn('[Config] Failed to load config:', e);
-        }
-      }
-
-      // 保存配置到本地存储
-      function saveExportConfig() {
-        try {
-          localStorage.setItem('figma-bridge-export-config', JSON.stringify(exportConfig));
-          console.log('[Config] Saved:', exportConfig);
-        } catch (e) {
-          console.warn('[Config] Failed to save config:', e);
-        }
-      }
-
-      // 监听配置变化
-      document.querySelectorAll('input[name="exportMode"]').forEach(radio => {
-        radio.addEventListener('change', async (e) => {
-          exportConfig.mode = e.target.value;
-          saveExportConfig();
-          console.log('[Config] Export mode changed to:', exportConfig.mode);
-
-          // 自动触发导出更新
-          try {
-            const res = await fetch(server + '/api/export/rebuild', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ exportConfig })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              console.log('[Config] Output rebuilt successfully:', data);
-            } else {
-              const err = await res.json();
-              console.warn('[Config] Failed to rebuild output:', err);
-            }
-          } catch (e) {
-            console.warn('[Config] Failed to trigger rebuild:', e);
-          }
-        });
+      // ============ 一键生成按钮（暂时为空） ============
+      generateBtn.addEventListener('click', () => {
+        console.log('[UI] Generate button clicked (placeholder)');
+        // TODO: 实现一键生成逻辑
       });
 
-      // 页面加载时恢复配置
-      loadExportConfig();
-
-      // ============ 原有代码 ============
-
+      // ============ 服务器状态检测 ============
       async function ping() {
         try {
           const res = await fetch(server + '/health', { cache: 'no-store' });
           if (res.ok) {
-            connEl.textContent = 'LINKED';
-            connEl.className = 'linked';
+            statusDot.className = 'status-dot connected';
+            statusText.textContent = '已连接';
+            statusText.className = 'status-value connected';
           } else {
             throw new Error('bad status');
           }
         } catch (e) {
-          connEl.textContent = 'OFFLINE';
-          connEl.className = 'offline';
+          statusDot.className = 'status-dot offline';
+          statusText.textContent = '离线';
+          statusText.className = 'status-value offline';
         }
       }
 
@@ -299,7 +374,6 @@
       async function requestFigmaRender() {
         return new Promise((resolve) => {
           pendingPreviewResolve = resolve;
-          // 新事件名
           parent.postMessage({ pluginMessage: { type: 'export-figma-render' } }, '*');
         });
       }
@@ -314,7 +388,7 @@
           if (hasChildren) {
             console.log('[UI] Received composition:', JSON.stringify(comp, null, 2).substring(0, 500));
           }
-          if (!hasChildren) return; // 不再发送空 composition，避免 400 噪音
+          if (!hasChildren) return;
           try {
             // ============ 1) 图片缺失检查与增量上传 ============
             if (imageIds.length > 0) {
@@ -329,7 +403,6 @@
                   const data = await resp.json();
                   missing = Array.isArray(data && data.missing) ? data.missing : [];
                 } else {
-                  // 失败则保守视为全部缺失
                   missing = imageIds;
                 }
               } catch (e) {
@@ -338,10 +411,8 @@
               }
 
               if (missing.length > 0) {
-                // 请求插件导出缺失图片
                 const exportResult = await requestExportMissing(missing);
                 const items = Array.isArray(exportResult && exportResult.items) ? exportResult.items : [];
-                // 大批量时按块上传，避免超过服务器 25MB body 限制
                 function chunk(arr, size) {
                   const out = [];
                   for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
@@ -362,8 +433,6 @@
             }
             // ============ 2) SVG 缺失检查与增量上传 ============
             try {
-              // 收集插件侧已导出的 SVG 数据（svgId 已在插件侧通过 FNV-1a 计算完毕）
-              // UI 侧只负责：检查缺失 → 上传 → 清理临时字段
               const svgItems = [];
               (function walk(n) {
                 if (!n || n.visible === false) return;
@@ -390,7 +459,6 @@
                   }
                 }
               }
-              // 清理临时 SVG 内容，随后直接发送 comp
               function cleanupSvgContent(n) {
                 if (!n || typeof n !== 'object') return;
                 delete n._svgContent;
@@ -407,7 +475,7 @@
               const prev = await requestFigmaRender();
               const base64 = (prev && typeof prev.base64 === 'string') ? prev.base64 : '';
               if (base64 && base64.length > 0) {
-                const MAX_BASE64_CHARS = 8_000_000; // ~6MB raw
+                const MAX_BASE64_CHARS = 8_000_000;
                 if (base64.length <= MAX_BASE64_CHARS) {
                   figmaRender = { base64 };
                 } else {
