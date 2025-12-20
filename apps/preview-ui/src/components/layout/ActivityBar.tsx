@@ -10,6 +10,7 @@ import {
   Layers,
   Settings,
   SplitSquareHorizontal,
+  Monitor,
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -47,6 +48,11 @@ export function ActivityBar({
       icon: SplitSquareHorizontal,
       label: "Verification",
     },
+    {
+      id: "fullscreen",
+      icon: Monitor,
+      label: "Full Preview",
+    },
   ];
 
   const settingsItem = {
@@ -54,6 +60,7 @@ export function ActivityBar({
     icon: Settings,
     label: "设置",
   };
+  const SettingsIcon = settingsItem.icon;
 
   return (
     <div className="flex w-12 flex-col items-center border-r bg-muted/40 py-4 h-screen">
@@ -62,28 +69,31 @@ export function ActivityBar({
       </div>
       <TooltipProvider>
         <div className="flex flex-col gap-4 w-full px-2">
-          {mainItems.map((item) => (
-            <Tooltip key={item.id} delayDuration={0}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    "h-9 w-9 rounded-lg",
-                    currentView === item.id &&
-                      "bg-primary text-primary-foreground hover:bg-primary/90"
-                  )}
-                  onClick={() => handleItemClick(item.id)}
-                >
-                  <item.icon className="h-5 w-5" />
-                  <span className="sr-only">{item.label}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right" className="flex items-center gap-4">
-                {item.label}
-              </TooltipContent>
-            </Tooltip>
-          ))}
+          {mainItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Tooltip key={item.id} delayDuration={0}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={cn(
+                      "h-9 w-9 rounded-lg",
+                      currentView === item.id &&
+                        "bg-primary text-primary-foreground hover:bg-primary/90"
+                    )}
+                    onClick={() => handleItemClick(item.id)}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="sr-only">{item.label}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="flex items-center gap-4">
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
         </div>
 
         <div className="mt-auto flex flex-col gap-4 w-full px-2">
@@ -98,7 +108,7 @@ export function ActivityBar({
                 )}
                 onClick={() => handleItemClick(settingsItem.id)}
               >
-                <settingsItem.icon className="h-5 w-5" />
+                <SettingsIcon className="h-5 w-5" />
                 <span className="sr-only">{settingsItem.label}</span>
               </Button>
             </TooltipTrigger>

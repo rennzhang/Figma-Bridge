@@ -24,9 +24,18 @@ import {
   Image,
   FileCode,
   Download,
+  Monitor,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { ExportDialog } from "./ExportDialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 // Imports
 import {
   Select,
@@ -57,6 +66,7 @@ export function VerificationWorkbench({
   apiPrefix = "/api/project-files",
 }: VerificationWorkbenchProps) {
   const { theme } = useTheme();
+  const navigate = useNavigate();
 
   // --- State ---
   const [devMode, setDevMode] = useState(false);
@@ -95,6 +105,7 @@ export function VerificationWorkbench({
   // Refs for ZoomPanContainers
   const leftContainerRef = useRef<ZoomPanContainerRef>(null);
   const rightContainerRef = useRef<ZoomPanContainerRef>(null);
+  const swipeContainerZoomRef = useRef<ZoomPanContainerRef>(null);
 
   // Dev State
   const [activeHtmlFile, setActiveHtmlFile] = useState<
@@ -120,6 +131,21 @@ export function VerificationWorkbench({
       setTimeout(() => rightContainerRef.current?.fitToScreen(), 100);
     }
   }, [pageCode]);
+
+  // 当切换布局模式时，自动适应屏幕
+  useEffect(() => {
+    // 延迟执行以确保 DOM 已更新
+    const timer = setTimeout(() => {
+      if (layoutMode === "swipe") {
+        swipeContainerZoomRef.current?.fitToScreen();
+      } else {
+        // horizontal 或 vertical 模式
+        leftContainerRef.current?.fitToScreen();
+        rightContainerRef.current?.fitToScreen();
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [layoutMode]);
 
   // 当关闭 Dev Mode 时，如果处于 dev 模式则切回 comparison
   useEffect(() => {
@@ -357,8 +383,6 @@ export function VerificationWorkbench({
   };
 
   const openHtmlFolder = () => handleOpen("output", "file");
-  const openHtmlBrowser = () =>
-    handleOpen("http://localhost:7788/output/index.html", "url");
 
   // React Folder: 根据 mainMode 和 reactSourceMode 打开对应的文件夹
   const openReactFolder = () => {
@@ -369,8 +393,6 @@ export function VerificationWorkbench({
     console.log("[VerificationWorkbench] Opening React folder:", { mainMode, rightViewMode, folder });
     handleOpen(folder, "file");
   };
-  const openReactBrowser = () =>
-    handleOpen("http://localhost:5188/", "url");
 
   const handleExportOptimized = async (targetPath: string, folderName: string) => {
     try {
@@ -590,6 +612,7 @@ export function VerificationWorkbench({
                 }}
               >
                 <ZoomPanContainer
+                  ref={swipeContainerZoomRef}
                   className="w-full h-full bg-transparent pointer-events-none"
                   contentClassName="flex items-center justify-center inset-0 pointer-events-auto"
                   disablePan={true}
@@ -716,19 +739,6 @@ export function VerificationWorkbench({
                       </TooltipTrigger>
                       <TooltipContent>Open Folder</TooltipContent>
                     </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={leftViewMode === "baseline" ? openHtmlBrowser : openReactBrowser}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Open in Browser</TooltipContent>
-                    </Tooltip>
                   </div>
                 </div>
                 <ZoomPanContainer
@@ -789,19 +799,6 @@ export function VerificationWorkbench({
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>Open Folder</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={rightViewMode === "baseline" ? openHtmlBrowser : openReactBrowser}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Open in Browser</TooltipContent>
                     </Tooltip>
                   </div>
                 </div>
@@ -966,21 +963,6 @@ export function VerificationWorkbench({
                   ? "页面预览"
                   : `${activeReactFile} 预览`}
             </div>
-            <div className="flex gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={isHtml ? openHtmlBrowser : openReactBrowser}
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>在浏览器中打开</TooltipContent>
-              </Tooltip>
-            </div>
           </div>
 
           <div className="absolute top-12 left-2 z-10 flex flex-col items-start gap-1 pointer-events-none">
@@ -1104,7 +1086,7 @@ export function VerificationWorkbench({
             )}
           </TabsList>
         </Tabs>
-        <div className="w-[100px] flex justify-end items-center gap-2">
+        <div className="toolbar-actions flex justify-end items-center gap-3">
           {/* Dev Mode Switch */}
           <div className="dev-mode-switch flex items-center gap-2">
             <Tooltip>
@@ -1123,68 +1105,69 @@ export function VerificationWorkbench({
               </TooltipContent>
             </Tooltip>
           </div>
+
           {/* Refresh Button */}
-          <div className="flex bg-muted/50 rounded p-1 gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
-                  onClick={refreshData}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>刷新数据</TooltipContent>
-            </Tooltip>
-          </div>
-          {/* Layout Toggle */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={refreshData}
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>刷新数据</TooltipContent>
+          </Tooltip>
+
+          {/* Layout Dropdown - Only in Comparison Mode */}
           {mainMode === "comparison" && (
-            <div className="flex bg-muted/50 rounded p-1 gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={
-                      layoutMode === "horizontal" ? "secondary" : "ghost"
-                    }
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={() => setLayoutMode("horizontal")}
-                  >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2.5">
+                  {layoutMode === "horizontal" && <Columns className="h-3.5 w-3.5" />}
+                  {layoutMode === "vertical" && <Rows className="h-3.5 w-3.5" />}
+                  {layoutMode === "swipe" && <Split className="h-3.5 w-3.5" />}
+                  <span className="text-xs">布局</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuRadioGroup value={layoutMode} onValueChange={(v) => setLayoutMode(v as "horizontal" | "vertical" | "swipe")}>
+                  <DropdownMenuRadioItem value="horizontal" className="gap-2">
                     <Columns className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>水平拆分</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={layoutMode === "vertical" ? "secondary" : "ghost"}
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={() => setLayoutMode("vertical")}
-                  >
+                    <span>水平拆分</span>
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="vertical" className="gap-2">
                     <Rows className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>垂直拆分</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={layoutMode === "swipe" ? "secondary" : "ghost"}
-                    size="icon"
-                    className="h-6 w-6"
-                    onClick={() => setLayoutMode("swipe")}
-                  >
+                    <span>垂直拆分</span>
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="swipe" className="gap-2">
                     <Split className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>滑动对比</TooltipContent>
-              </Tooltip>
-            </div>
+                    <span>滑动对比</span>
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
+
+          <div className="w-[1px] h-4 bg-border mx-1" />
+
+          {/* Fullscreen Button */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 px-2.5 text-primary border-primary/20 hover:bg-primary/10"
+                onClick={() => navigate("/fullscreen")}
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                <span className="text-xs">全屏预览</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>进入独立全屏比对模式</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 

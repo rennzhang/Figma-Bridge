@@ -16,6 +16,7 @@ import { FileExplorer } from "@/components/features/FileExplorer";
 import { SettingsView } from "@/components/features/SettingsView";
 import { FilesView } from "@/components/features/FilesView";
 import { VerificationWorkbench } from "@/components/features/VerificationWorkbench";
+import { FullscreenPreview } from "@/components/features/FullscreenPreview";
 import { SettingsSidebar } from "@/components/features/SettingsSidebar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -151,6 +152,10 @@ function AppContent() {
       return <VerificationWorkbench />;
     }
 
+    if (currentView === "fullscreen") {
+      return <FullscreenPreview />;
+    }
+
     if (!connected) {
       return (
         <div className="flex h-full items-center justify-center bg-muted/20">
@@ -196,6 +201,9 @@ function AppContent() {
     if (currentView === "settings") {
       return <Header title="设置" />;
     }
+    if (currentView === "fullscreen") {
+      return <Header title="全屏预览控制台" />;
+    }
     return <Header title={currentView} />;
   };
 
@@ -205,7 +213,7 @@ function AppContent() {
       content={renderContent()}
       properties={renderProperties()}
       header={renderHeader()}
-      hideSidebar={currentView === "react-compare"}
+      hideSidebar={currentView === "react-compare" || currentView === "fullscreen"}
     />
   );
 }
@@ -224,7 +232,7 @@ export default function App() {
               <Route path="/layers" element={<AppContent />} />
               <Route path="/react-compare" element={<AppContent />} />
               <Route path="/settings" element={<AppContent />} />
-              <Route path="*" element={<Navigate to="/react-compare" replace />} />
+              <Route path="/fullscreen" element={<AppContent />} />
             </Routes>
           </Router>
         </TooltipProvider>

@@ -257,11 +257,99 @@ export function ReactCodePreview({
   scrollRef,
   className,
 }: ReactCodePreviewProps) {
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     ensurePreviewStyles();
   }, []);
+
+  // 使用一个状态来存储转换后的结果，包括错误信息，避免在 useMemo 中调用 setError
+  const [transformationResult, setTransformationResult] = useState<{
+    jsCode: string;
+    error: string | null;
+  }>({ jsCode: "", error: null });
+
+  useEffect(() => {
+    if (!code) {
+      setTransformationResult({ jsCode: "", error: null });
+      return;
+    }
+
+    try {
+      // 1. 提取组件名
+      const componentName = name || extractComponentName(code);
+      if (!componentName) {
+        setTransformationResult({ jsCode: "", error: "无法识别组件名称" });
+        return;
+      }
+
+      // 2. 规范化资源路径
+      let processedCode = normalizeAssetPaths(code);
+
+      // 3. 移除 import 语句
+      processedCode = processedCode.replace(
+        /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
+        ""
+      );
+
+      // 4. 移除所有 export 语句
+      processedCode = processedCode
+        .replace(/export\s+default\s+function/g, "function")
+        .replace(/export\s+function/g, "function")
+        .replace(/export\s+const/g, "const")
+        .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
+        .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
+
+      // 5. 修复 props.data-layer-id
+      processedCode = processedCode.replace(
+        /props\.data-layer-id/g,
+        'props["data-layer-id"]'
+      );
+
+      // 6. 处理依赖
+      const sortedDeps = topologicalSort(dependencies);
+      let dependencyCode = "";
+      const processedContents = new Set<string>();
+
+      for (const depName of sortedDeps) {
+        const depCode = dependencies[depName];
+        if (!depCode || processedContents.has(depCode)) continue;
+        processedContents.add(depCode);
+
+        let depProcessed = normalizeAssetPaths(depCode);
+        depProcessed = depProcessed.replace(/import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g, "");
+        depProcessed = depProcessed
+          .replace(/export\s+default\s+function/g, "function")
+          .replace(/export\s+function/g, "function")
+          .replace(/export\s+const/g, "const")
+          .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
+          .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
+        depProcessed = depProcessed.replace(/props\.data-layer-id/g, 'props["data-layer-id"]');
+        dependencyCode += depProcessed + "\n";
+      }
+
+      // 7. 合并并添加 render 调用
+      const fullCode = dependencyCode + processedCode;
+      const wrapperStyle = viewportSize
+        ? `style={{ width: '${viewportSize.width}px', minHeight: '${viewportSize.height}px', position: 'relative' }}`
+        : `className="react-code-preview-wrapper w-full h-full relative"`;
+
+      const renderCall = `\nrender(<div ${wrapperStyle}><${componentName} /></div>);`;
+      const codeWithRender = fullCode + renderCall;
+
+      // 8. 转换
+      const jsCode = transform(codeWithRender, {
+        transforms: ["typescript", "jsx"],
+        production: true,
+        filePath: `${componentName}.tsx`,
+      }).code;
+
+      setTransformationResult({ jsCode, error: null });
+    } catch (e: any) {
+      console.error("[ReactCodePreview] Transform error:", e);
+      setTransformationResult({ jsCode: "", error: e.message || String(e) });
+    }
+  }, [code, name, dependencies, viewportSize]);
+
+  const { jsCode: transformedCode, error: transformationError } = transformationResult;
 
   const scope = useMemo(
     () => ({
@@ -277,142 +365,23 @@ export function ReactCodePreview({
     []
   );
 
-  const transformedCode = useMemo(() => {
-    if (!code) return "";
-    setError(null);
-
-    try {
-      // 1. 提取组件名
-      const componentName = name || extractComponentName(code);
-      if (!componentName) {
-        setError("无法识别组件名称");
-        return "";
-      }
-      console.log("[ReactCodePreview] Component name:", componentName);
-
-      // 2. 规范化资源路径
-      let processedCode = normalizeAssetPaths(code);
-
-  // 3. 移除 import 语句 (支持多行)
-      processedCode = processedCode.replace(
-        /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
-        ""
-      );
-
-      // 4. 移除所有 export 语句（避免 sucrase 生成 CommonJS 语法）
-      processedCode = processedCode
-        // export default function -> function
-        .replace(/export\s+default\s+function/g, "function")
-        // export function -> function
-        .replace(/export\s+function/g, "function")
-        // export const -> const
-        .replace(/export\s+const/g, "const")
-        // export default xxx; (移除整行，防止生成 exports.default = xxx)
-        .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
-        // export { xxx }; 或 export { xxx, yyy }; (移除命名导出)
-        .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
-
-      // 5. 修复 props.data-layer-id 被解析为减法运算的问题
-      // props.data-layer-id -> props["data-layer-id"]
-      processedCode = processedCode.replace(
-        /props\.data-layer-id/g,
-        'props["data-layer-id"]'
-      );
-
-      // 6. 处理依赖组件（按拓扑排序，被依赖的组件先定义）
-      let dependencyCode = "";
-      const depKeys = Object.keys(dependencies);
-      console.log("[ReactCodePreview] Processing dependencies:", depKeys);
-
-      // 构建依赖图并拓扑排序
-      const sortedDeps = topologicalSort(dependencies);
-      console.log("[ReactCodePreview] Sorted dependencies:", sortedDeps);
-
-      // 跟踪已处理的内容，避免同一文件被重复添加（如 mockData.ts 的多个导出）
-      const processedContents = new Set<string>();
-
-      for (const depName of sortedDeps) {
-        const depCode = dependencies[depName];
-        if (!depCode) continue;
-
-        // 避免重复处理相同内容（同一文件的多个导出）
-        if (processedContents.has(depCode)) {
-          console.log(`[ReactCodePreview] Skipping duplicate content for: ${depName}`);
-          continue;
-        }
-        processedContents.add(depCode);
-
-        let depProcessed = normalizeAssetPaths(depCode);
-        // 移除 import (支持多行)
-        depProcessed = depProcessed.replace(
-          /import\s+[\s\S]*?from\s+['"].*?['"];?\n?/g,
-          ""
-        );
-        // 移除所有 export 语句（避免 sucrase 生成 CommonJS 语法）
-        depProcessed = depProcessed
-          // export default function -> function
-          .replace(/export\s+default\s+function/g, "function")
-          // export function -> function
-          .replace(/export\s+function/g, "function")
-          // export const -> const
-          .replace(/export\s+const/g, "const")
-          // export default xxx; (移除整行，防止生成 exports.default = xxx)
-          .replace(/\nexport\s+default\s+\w+\s*;?/g, "")
-          // export { xxx }; 或 export { xxx, yyy }; (移除命名导出)
-          .replace(/export\s+\{[^}]*\}\s*;?\n?/g, "");
-        // 修复 props.data-layer-id
-        depProcessed = depProcessed.replace(
-          /props\.data-layer-id/g,
-          'props["data-layer-id"]'
-        );
-        dependencyCode += depProcessed + "\n";
-      }
-
-      // 7. 合并代码并添加 render 调用
-      const fullCode = dependencyCode + processedCode;
-
-      // 8. 添加 render 调用（根据是否有 viewportSize 决定样式）
-      const wrapperStyle = viewportSize
-        ? `style={{ width: '${viewportSize.width}px', minHeight: '${viewportSize.height}px', position: 'relative' }}`
-        : `className="react-code-preview-wrapper w-full h-full relative"`;
-
-      const renderCall = `\nrender(<div ${wrapperStyle}><${componentName} /></div>);`;
-      const codeWithRender = fullCode + renderCall;
-
-      // 9. 使用 sucrase 转换 TSX -> JS
-      const jsCode = transform(codeWithRender, {
-        transforms: ["typescript", "jsx"],
-        production: true,
-        filePath: `${componentName}.tsx`,
-      }).code;
-
-      console.log("[ReactCodePreview] Transformed code length:", jsCode.length);
-      console.log("[ReactCodePreview] Dependencies count:", depKeys.length);
-      // 调试：输出完整代码（用于排查问题）
-      console.log("[ReactCodePreview] Full transformed code:\n", jsCode);
-      return jsCode;
-    } catch (e: any) {
-      console.error("[ReactCodePreview] Transform error:", e);
-      setError(e.message || String(e));
-      return "";
-    }
-  }, [code, name, dependencies, viewportSize]);
-
   if (loading) {
+    const Icon = Loader2;
     return (
       <div className="react-code-preview-loading flex h-full items-center justify-center bg-preview">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Icon className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
-  if (error) {
+  if (transformationError) {
+    const Icon = AlertCircle;
     return (
       <div className="react-code-preview-error flex h-full flex-col items-center justify-center p-4 bg-destructive/5">
-        <AlertCircle className="h-8 w-8 text-destructive mb-2" />
+        <Icon className="h-8 w-8 text-destructive mb-2" />
         <p className="font-medium text-destructive mb-2">转换错误</p>
         <pre className="w-full max-w-lg whitespace-pre-wrap rounded bg-muted/50 p-3 text-xs text-destructive overflow-auto">
-          {error}
+          {transformationError}
         </pre>
       </div>
     );
@@ -480,45 +449,83 @@ interface PagePreviewProps {
   componentBasePath?: string;
   /** 滚动容器的Ref */
   scrollRef?: React.RefObject<HTMLDivElement>;
+  /** 预览比例 */
+  viewportSize?: { width: number; height: number };
   /** 自定义类名 */
   className?: string;
 }
 
 export function PagePreview({
   filePath,
-  code,
+  code: initialCode,
   apiPrefix = "/api/project-files",
   componentBasePath = "src/generated",
   scrollRef,
+  viewportSize: initialViewportSize,
   className,
 }: PagePreviewProps) {
   const [dependencies, setDependencies] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  /** 本地代码状态：null 表示尚未加载完毕，"" 表示加载完毕但内容为空 */
+  const [code, setCode] = useState<string | null>(initialCode || null);
+  const [loading, setLoading] = useState(true);
 
-  // 检查代码中是否有组件导入，如果有则初始状态为 loading
-  const hasImports = useMemo(() => {
-    if (!code) return false;
-    return extractImports(code).length > 0;
-  }, [code]);
-
-  const [loading, setLoading] = useState(true); // 初始为 true，等待依赖加载
-
-  // 提取并加载依赖组件
+  // 1. 如果没有代码，尝试加载
   useEffect(() => {
-    if (!code) {
+    // 如果提供了初始代码，直接使用
+    if (initialCode) {
+      console.log(`[PagePreview] Using provided initialCode for ${filePath}`);
+      setCode(initialCode);
+      return;
+    }
+
+    // 如果没有路径也无法加载
+    if (!filePath) {
+      console.warn(`[PagePreview] No filePath or initialCode provided`);
       setLoading(false);
       return;
     }
 
+    const loadPageCode = async () => {
+      try {
+        setLoading(true);
+        const fullPath = `${componentBasePath}/${filePath}`;
+        const ts = Date.now();
+        console.log(`[PagePreview] Loading Page code from: ${apiPrefix}/${fullPath}`);
+        const res = await fetch(`${apiPrefix}/${fullPath}?t=${ts}`);
+        if (res.ok) {
+          const data = await res.json();
+          console.log(`[PagePreview] Success loaded main code for ${filePath}, length:`, data.content?.length || 0);
+          setCode(data.content || "");
+        } else if (res.status === 404) {
+          console.warn(`[PagePreview] Code not found (404) for ${filePath}`);
+          setError(`暂无预览内容：该页面尚未生成或导出到 ${componentBasePath} 目录`);
+        } else {
+          console.error(`[PagePreview] Failed to load main code: ${res.status}`);
+          setError(`加载页面代码失败: ${res.statusText} (${res.status})`);
+        }
+      } catch (e: any) {
+        console.error(`[PagePreview] Internal error loading main code:`, e);
+        setError(`加载页面代码错误: ${e.message}`);
+      }
+    };
+
+    loadPageCode();
+  }, [initialCode, filePath, componentBasePath, apiPrefix]);
+
+  // 2. 当代码就绪且存在导入时，加载依赖
+  useEffect(() => {
+    // 如果 code 还是 null，说明第一步还在进行中
+    if (code === null) return;
+
     let isMounted = true;
     setError(null);
-    setDependencies({}); // 重置依赖
+    setDependencies({});
 
     const imports = extractImports(code);
-
-    // 如果没有导入，直接设置 loading 为 false
+    console.log(`[PagePreview] Code ready for ${filePath}, found ${imports.length} imports`);
+    
     if (imports.length === 0) {
-      console.log("[PagePreview] No component imports found");
       setLoading(false);
       return;
     }
@@ -529,8 +536,7 @@ export function PagePreview({
       try {
         const loadedDeps: Record<string, string> = {};
         const visited = new Set<string>();
-
-        // 构建初始队列：{ componentName, importPath, basePath }
+        
         type QueueItem = {
           name: string;
           importPath: string;
@@ -538,153 +544,79 @@ export function PagePreview({
         };
         let queue: QueueItem[] = [];
 
-        // 从初始导入构建队列
         for (const imp of imports) {
           for (const name of imp.names) {
-            queue.push({
-              name,
-              importPath: imp.path,
-              basePath: componentBasePath,
-            });
+            queue.push({ name, importPath: imp.path, basePath: componentBasePath });
           }
         }
 
         while (queue.length > 0) {
-          // Filter unique unvisited components for this batch
           const batch = queue.filter((item) => !visited.has(item.name));
-          // Clear queue for next generation of imports
           queue = [];
-
           if (batch.length === 0) break;
-
-          // Mark current batch as visited
           batch.forEach((item) => visited.add(item.name));
-
-          console.log(
-            `[PagePreview] Loading batch:`,
-            batch.map((b) => b.name)
-          );
 
           await Promise.all(
             batch.map(async (item) => {
               const { name, importPath, basePath } = item;
-
-              // 尝试多种路径
               const possiblePaths = resolveImportPath(importPath, basePath);
-
               let content: string | null = null;
               let successPath: string | null = null;
 
               for (const tryPath of possiblePaths) {
                 try {
-                  const res = await fetch(`${apiPrefix}/${tryPath}`);
+                  const ts = Date.now();
+                  const res = await fetch(`${apiPrefix}/${tryPath}?t=${ts}`);
                   if (res.ok) {
                     const data = await res.json();
                     content = data.content;
                     successPath = tryPath;
                     break;
                   }
-                } catch {
-                  // 继续尝试下一个路径
-                }
+                } catch {}
               }
 
-              if (!content) {
-                console.warn(
-                  `[PagePreview] Failed to load ${name}, tried:`,
-                  possiblePaths
-                );
-                return;
-              }
+              if (!content) return;
 
-              console.log(`[PagePreview] Loaded ${name} from ${successPath}`);
-
-              // 如果是 index.ts/tsx (barrel export)，需要从中提取具体组件的 re-export
               if (successPath?.includes("index.")) {
-                // 解析 barrel exports，找到实际的组件文件
-                // 格式: export { ComponentName } from './ComponentName';
-                const reExportRegex =
-                  /export\s+\{\s*(\w+)\s*\}\s+from\s+["']\.\/(\w+)["']/g;
+                const reExportRegex = /export\s+\{\s*(\w+)\s*\}\s+from\s+["']\.\/(\w+)["']/g;
                 let reMatch;
                 const reExports: Record<string, string> = {};
                 while ((reMatch = reExportRegex.exec(content)) !== null) {
                   reExports[reMatch[1]] = reMatch[2];
                 }
-
-                // 如果当前组件在 re-exports 中，加载实际文件
                 if (reExports[name]) {
-                  const actualPath = successPath.replace(
-                    /index\.(ts|tsx)$/,
-                    `${reExports[name]}.tsx`
-                  );
+                  const actualPath = successPath.replace(/index\.(ts|tsx)$/, `${reExports[name]}.tsx`);
                   try {
-                    const actualRes = await fetch(`${apiPrefix}/${actualPath}`);
+                    const ts = Date.now();
+                    const actualRes = await fetch(`${apiPrefix}/${actualPath}?t=${ts}`);
                     if (actualRes.ok) {
                       const actualData = await actualRes.json();
-                      if (actualData.content) {
-                        content = actualData.content;
-                        console.log(
-                          `[PagePreview] Loaded actual component ${name} from ${actualPath}`
-                        );
-                      }
+                      if (actualData.content) content = actualData.content;
                     }
-                  } catch {
-                    console.warn(
-                      `[PagePreview] Failed to load actual file for ${name}: ${actualPath}`
-                    );
-                  }
+                  } catch {}
                 }
               }
 
-              // 确保 content 是字符串
-              if (!content) {
-                console.warn(`[PagePreview] Content is empty for ${name}`);
-                return;
-              }
-
+              if (!content) return;
               loadedDeps[name] = content;
 
-              // 提取嵌套导入并添加到队列
               const nestedImports = extractImports(content);
-              console.log(`[PagePreview] ${name} has nested imports:`, nestedImports);
-
-              // 计算新的基础路径（基于当前文件的目录）
-              const currentDir = successPath
-                ? successPath.substring(0, successPath.lastIndexOf("/"))
-                : basePath;
-
-              console.log(`[PagePreview] ${name} currentDir for nested imports:`, currentDir);
+              const currentDir = successPath ? successPath.substring(0, successPath.lastIndexOf("/")) : basePath;
 
               for (const nestedImp of nestedImports) {
                 for (const nestedName of nestedImp.names) {
-                  const shouldAdd = !visited.has(nestedName) && !loadedDeps[nestedName];
-                  console.log(`[PagePreview] Checking nested ${nestedName}: visited=${visited.has(nestedName)}, loaded=${!!loadedDeps[nestedName]}, shouldAdd=${shouldAdd}`);
-                  if (shouldAdd) {
-                    queue.push({
-                      name: nestedName,
-                      importPath: nestedImp.path,
-                      basePath: currentDir,
-                    });
-                    console.log(`[PagePreview] Queued nested: ${nestedName} from ${nestedImp.path}`);
+                  if (!visited.has(nestedName) && !loadedDeps[nestedName]) {
+                    queue.push({ name: nestedName, importPath: nestedImp.path, basePath: currentDir });
                   }
                 }
               }
             })
           );
-
-          // 打印当前队列状态，帮助调试
-          console.log(`[PagePreview] After processing batch, queue has ${queue.length} items:`, queue.map(q => q.name));
         }
 
-        if (isMounted) {
-          console.log(
-            "[PagePreview] Loaded all dependencies:",
-            Object.keys(loadedDeps)
-          );
-          setDependencies(loadedDeps);
-        }
+        if (isMounted) setDependencies(loadedDeps);
       } catch (e: any) {
-        console.error("[PagePreview] Failed to load dependencies:", e);
         if (isMounted) setError(`加载依赖组件失败: ${e.message}`);
       } finally {
         if (isMounted) setLoading(false);
@@ -692,28 +624,26 @@ export function PagePreview({
     };
 
     loadAllDependencies();
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [code, apiPrefix, componentBasePath]);
 
   if (error) {
+    const Icon = AlertCircle;
     return (
       <div className="page-preview-error flex h-full flex-col items-center justify-center p-4 bg-destructive/5">
-        <AlertCircle className="h-8 w-8 text-destructive mb-2" />
+        <Icon className="h-8 w-8 text-destructive mb-2" />
         <p className="font-medium text-destructive mb-2">加载失败</p>
         <p className="text-sm text-destructive/80">{error}</p>
       </div>
     );
   }
 
-  // 从 Page 组件推断尺寸（简单方案：固定 1000x600）
-  const viewportSize = { width: 1000, height: 600 };
+  // 从 Page 组件推断尺寸（如果未提供，则使用固定尺寸）
+  const viewportSize = initialViewportSize || { width: 1000, height: 600 };
 
   return (
     <ReactCodePreview
-      code={code}
+      code={code || ""}
       dependencies={dependencies}
       loading={loading}
       viewportSize={viewportSize}
