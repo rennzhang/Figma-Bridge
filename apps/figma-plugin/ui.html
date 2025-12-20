@@ -638,21 +638,21 @@
             await new Promise(r => setTimeout(r, 2000));
             setStep(1, 'completed');
 
-            // 3. Initialize Agent Session
-            addLog('[Init] Creating Agent Session...', 'info');
-            const initRes = await fetch(server + "/api/acp/init-session", {
+            // 3. Initialize Agent Session for Analysis Skill
+            addLog('[Init] Creating Agent Session (Analysis)...', 'info');
+            const initRes1 = await fetch(server + "/api/acp/init-session", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ apiKey: "" }), 
             });
-            const initData = await initRes.json();
-            if (!initData.sessionId) throw new Error(initData.error || "Init failed");
-            const sessionId = initData.sessionId;
-            addLog(`[Init] Session ID: ${sessionId}`);
+            const initData1 = await initRes1.json();
+            if (!initData1.sessionId) throw new Error(initData1.error || "Init failed");
+            const sessionId1 = initData1.sessionId;
+            addLog(`[Init] Analysis Session ID: ${sessionId1}`);
 
-            // 4. Run Analysis
+            // 4. Run Analysis (Skill 1)
             await runAgentStep(
-                sessionId, 
+                sessionId1, 
                 `CRITICAL INSTRUCTIONS:
 1. First, use the list_files tool to list .claude/skills/ to confirm the directory exists.
 2. Then use the read_file tool to read the file at path: .claude/skills/figma-component-analyzer/SKILL.md
@@ -663,9 +663,30 @@ WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
                 "分析布局结构"
             );
 
-            // 5. Run Optimization
+            // Cleanup Session 1
+            await fetch(server + "/api/acp/cleanup-session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ sessionId: sessionId1 }),
+            });
+            addLog('[Done] Analysis session cleaned up', 'info');
+
+            // 5. Initialize NEW Agent Session for Optimization Skill
+            // This ensures a fresh context without residual state from the analysis phase
+            addLog('[Init] Creating Agent Session (Optimization)...', 'info');
+            const initRes2 = await fetch(server + "/api/acp/init-session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ apiKey: "" }), 
+            });
+            const initData2 = await initRes2.json();
+            if (!initData2.sessionId) throw new Error(initData2.error || "Init failed");
+            const sessionId2 = initData2.sessionId;
+            addLog(`[Init] Optimization Session ID: ${sessionId2}`);
+
+            // 6. Run Optimization (Skill 2 - Fresh Agent)
             await runAgentStep(
-                sessionId,
+                sessionId2,
                 `CRITICAL INSTRUCTIONS:
 1. First, use the list_files tool to list .claude/skills/ to see available skills.
 2. Then use the read_file tool to read the file at path: .claude/skills/figma-layout-optimizer/SKILL.md
@@ -680,11 +701,11 @@ WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
             processStatus.textContent = "全部完成";
             addLog('[Done] All tasks completed successfully!', 'success');
             
-            // Cleanup session
+            // Cleanup Session 2
             await fetch(server + "/api/acp/cleanup-session", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ sessionId }),
+                body: JSON.stringify({ sessionId: sessionId2 }),
             });
 
             generateBtn.innerHTML = "✅ 生成完成";
