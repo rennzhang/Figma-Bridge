@@ -129,6 +129,9 @@ class PreviewManager {
 }
 const previewManager = new PreviewManager();
 
+import { acpRouter } from './acp';
+app.use('/api/acp', acpRouter);
+
 app.get('/health', (_req, res) => {
   res.status(200).send('ok');
 });
@@ -361,7 +364,7 @@ function buildViewportWrapper(
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Bridge Preview</title>
+    <title>km-figma2code Preview</title>
 ${headLinks}    <base href="/">
     <link rel="stylesheet" href="/preview/styles.css?t=${Date.now()}"/>
     <style>${viewportStyles}</style>

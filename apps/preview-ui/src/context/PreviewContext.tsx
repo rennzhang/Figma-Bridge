@@ -24,6 +24,8 @@ interface PreviewContextType {
   triggerArchiveRefresh: () => void;
   archiveDialogOpen: boolean;
   setArchiveDialogOpen: (open: boolean) => void;
+  apiKey: string;
+  setApiKey: (key: string) => void;
 }
 
 const PreviewContext = createContext<PreviewContextType | null>(null);
@@ -45,6 +47,11 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const [archiveRefreshTrigger, setArchiveRefreshTrigger] = useState(0);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem("anthropic_api_key") || "");
+
+  useEffect(() => {
+    localStorage.setItem("anthropic_api_key", apiKey);
+  }, [apiKey]);
 
   const triggerArchiveRefresh = React.useCallback(() => {
     setArchiveRefreshTrigger((prev) => prev + 1);
@@ -138,6 +145,8 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
         triggerArchiveRefresh,
         archiveDialogOpen,
         setArchiveDialogOpen,
+        apiKey,
+        setApiKey,
       }}
     >
       {children}

@@ -717,4 +717,8 @@ figma.ui.onmessage = async (msg) => {
       figma.ui.postMessage({ type: 'export-figma-render:result', base64: '' });
     }
   }
+  if (msg.type === 'generate-code') {
+    await notifyComposition();
+    figma.ui.postMessage({ type: 'generation-completed' });
+  }
 };

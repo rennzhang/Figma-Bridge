@@ -37,7 +37,7 @@ export function SettingsView() {
 
   const loadSettings = () => {
     try {
-      const stored = localStorage.getItem("bridge-settings");
+      const stored = localStorage.getItem("km-figma2code-settings");
       const defaults = {
         useOnlineFonts: true,
       };
@@ -49,7 +49,7 @@ export function SettingsView() {
 
   const loadExportConfig = () => {
     try {
-      const stored = localStorage.getItem("figma-bridge-export-config");
+      const stored = localStorage.getItem("km-figma2code-export-config");
       const defaults = {
         mode: "local",
         units: { default: "px", remBase: 16, convertInline: false },
@@ -81,10 +81,10 @@ export function SettingsView() {
     setSettings(newSettings);
 
     try {
-      const stored = localStorage.getItem("bridge-settings");
+      const stored = localStorage.getItem("km-figma2code-settings");
       const current = stored ? JSON.parse(stored) : {};
       const merged = { ...current, [key]: value };
-      localStorage.setItem("bridge-settings", JSON.stringify(merged));
+      localStorage.setItem("km-figma2code-settings", JSON.stringify(merged));
 
       // Sync to server
       await fetch("/api/settings", {
@@ -101,7 +101,7 @@ export function SettingsView() {
     const newConfig = { ...exportConfig, [key]: value };
     setExportConfig(newConfig);
     localStorage.setItem(
-      "figma-bridge-export-config",
+      "km-figma2code-export-config",
       JSON.stringify(newConfig)
     );
 

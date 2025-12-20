@@ -62,6 +62,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { usePreview } from "@/context/PreviewContext";
 
+import { OptimizationRunner } from "./OptimizationRunner";
+
 interface VerificationWorkbenchProps {
   apiPrefix?: string;
 }
@@ -78,6 +80,7 @@ export function VerificationWorkbench({
     "comparison" | "dev-html" | "dev-react"
   >("comparison");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [optimizationOpen, setOptimizationOpen] = useState(false);
   const { 
     archiveRefreshTrigger, 
     archiveDialogOpen, 
@@ -1099,6 +1102,17 @@ export function VerificationWorkbench({
           </TabsList>
         </Tabs>
         <div className="toolbar-actions flex justify-end items-center gap-3">
+          {/* AI Optimization Button */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2.5 bg-gradient-to-r from-violet-500/10 to-blue-500/10 hover:from-violet-500/20 hover:to-blue-500/20 border-violet-200/50 dark:border-violet-800/50"
+            onClick={() => setOptimizationOpen(true)}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            <span className="text-xs font-medium text-violet-700 dark:text-violet-300">AI Optimize</span>
+          </Button>
+
           {/* Dev Mode Switch */}
           <div className="dev-mode-switch flex items-center gap-2">
             <Tooltip>
@@ -1178,6 +1192,14 @@ export function VerificationWorkbench({
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
         onExport={handleExportOptimized}
+      />
+      <OptimizationRunner
+        open={optimizationOpen}
+        onOpenChange={setOptimizationOpen}
+        onSuccess={() => {
+            refresh();
+            // Optional: switch to optimized view
+        }}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-# Figma Bridge
+# km-figma2code
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](package.json)
@@ -9,9 +9,9 @@ Transform Figma designs into LLM-friendly HTML/CSS, empowering non-technical use
 
 ![Showcase](https://github.com/kingkongshot/Figma-Bridge/blob/main/apps/bridge-server/public/images/showcase.png?raw=true)
 
-## What is Figma Bridge?
+## What is km-figma2code?
 
-Figma Bridge is a Figma-to-code conversion tool designed specifically for AI-assisted development. It parses Figma designs into clean, semantic HTML/CSS that is highly optimized for Large Language Models (LLMs), enabling AI to accurately understand design intent and assist in achieving high-fidelity implementation.
+km-figma2code is a Figma-to-code conversion tool designed specifically for AI-assisted development. It parses Figma designs into clean, semantic HTML/CSS that is highly optimized for Large Language Models (LLMs), enabling AI to accurately understand design intent and assist in achieving high-fidelity implementation.
 
 **Key Features:**
 - **LLM-Friendly Code Structure**: Generates semantic, well-structured HTML/CSS that AI can easily understand and process
@@ -19,19 +19,19 @@ Figma Bridge is a Figma-to-code conversion tool designed specifically for AI-ass
 - **Precise Design Information Extraction**: Fully preserves layout, colors, fonts, spacing, and other design details
 - **Smart Font Handling**: Automatic font matching with Google Fonts integration
 
-## Why Figma Bridge?
+## Why km-figma2code?
 
-### ❌ Without Figma Bridge
+### ❌ Without km-figma2code
 - AI cannot accurately understand Figma design intent, only sees screenshots
 - Manual annotation, measurement, and asset export required
 - AI cannot achieve pixel-perfect restoration, losing many details, requiring repeated dialogue adjustments
 - Non-technical users need to read code for further modifications
 
-### ✅ With Figma Bridge
-- Figma Bridge automatically exports LLM-friendly, structured, semantic HTML/CSS
+### ✅ With km-figma2code
+- km-figma2code automatically exports LLM-friendly, structured, semantic HTML/CSS
 - AI precisely understands every Figma design detail (layout, colors, fonts, spacing)
 - AI directly generates production-ready code with pixel-perfect high-fidelity design restoration
-- Designers can modify designs directly in Figma, AI fetches updated design data from Figma Bridge, reducing requirement description costs
+- Designers can modify designs directly in Figma, AI fetches updated design data from km-figma2code, reducing requirement description costs
 
 ## Quick Start
 

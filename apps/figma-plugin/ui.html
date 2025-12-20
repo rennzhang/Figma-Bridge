@@ -140,6 +140,138 @@
         color: var(--error);
       }
 
+      /* Progress Stepper */
+      .stepper {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 8px;
+        position: relative;
+        z-index: 1;
+      }
+      
+      .stepper::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--border);
+        z-index: -1;
+      }
+
+      .step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg);
+        padding: 0 4px;
+      }
+
+      .step-circle {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--bg-card);
+        border: 2px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: bold;
+        color: var(--fg-muted);
+        transition: all 0.3s ease;
+      }
+
+      .step.active .step-circle {
+        border-color: var(--primary);
+        color: var(--primary);
+        box-shadow: 0 0 0 4px var(--bg);
+      }
+
+      .step.completed .step-circle {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: white;
+      }
+
+      .step-label {
+        font-size: 10px;
+        color: var(--fg-muted);
+        font-weight: 500;
+      }
+
+      .step.active .step-label {
+        color: var(--fg);
+      }
+
+      /* Logs Panel */
+      .logs-panel {
+        background: #0a0a0f;
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        margin-top: 10px;
+      }
+      
+      .logs-header {
+        padding: 8px 12px;
+        background: var(--bg-hover);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .logs-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--fg-muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .logs-toggle {
+        font-size: 10px;
+        color: var(--primary);
+      }
+
+      .logs-content {
+        height: 120px;
+        overflow-y: auto;
+        padding: 8px;
+        font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+        font-size: 10px;
+        color: #4ade80;
+        white-space: pre-wrap; /* Keeps newlines from data */
+        word-wrap: break-word; /* Legacy support */
+        overflow-wrap: break-word; /* Standard */
+        display: none;
+        background: #000;
+      }
+
+      .logs-content.open {
+        display: block;
+      }
+
+      .log-entry {
+        margin-bottom: 2px;
+        line-height: 1.4;
+      }
+
+      .log-entry.normal {
+        display: inline-block;
+      }
+      
+      .log-entry.error { color: #f87171; display: block; }
+      .log-entry.info { color: #60a5fa; display: block; }
+      .log-entry.success { color: #4ade80; display: block; }
+
       /* Action Buttons */
       .action-group {
         display: flex;
@@ -202,6 +334,12 @@
         width: 18px;
         height: 18px;
         opacity: 0.9;
+      }
+
+      .btn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+        transform: none !important;
       }
 
       /* Features List */
@@ -277,6 +415,22 @@
         </div>
       </div>
 
+      <!-- Progress Stepper (Hidden by default) -->
+      <div class="stepper" id="stepper" style="display: none;">
+        <div class="step" id="step-1">
+          <div class="step-circle">1</div>
+          <div class="step-label">准备</div>
+        </div>
+        <div class="step" id="step-2">
+          <div class="step-circle">2</div>
+          <div class="step-label">分析布局</div>
+        </div>
+        <div class="step" id="step-3">
+          <div class="step-circle">3</div>
+          <div class="step-label">生成组件</div>
+        </div>
+      </div>
+
       <!-- Action Buttons -->
       <div class="action-group">
         <button class="btn btn-primary" id="generateBtn">
@@ -292,6 +446,17 @@
           </svg>
           打开预览面板
         </button>
+      </div>
+
+      <!-- Logs Panel (Hidden by default) -->
+      <div class="logs-panel" id="logsPanel" style="display: none;">
+        <div class="logs-header" onclick="toggleLogs()">
+          <div class="logs-title">
+            <span id="processStatus">等待执行...</span>
+          </div>
+          <div class="logs-toggle" id="logsToggleText">展开详情</div>
+        </div>
+        <div class="logs-content" id="logsContent"></div>
       </div>
 
       <!-- Features -->
@@ -316,7 +481,7 @@
 
       <!-- Footer -->
       <div class="footer">
-        Figma Bridge v1.0 • 设计到代码的桥梁
+        Figma Bridge v1.1 • Agentic Design to Code
       </div>
     </div>
 
@@ -325,8 +490,220 @@
       const statusDot = document.getElementById('statusDot');
       const statusText = document.getElementById('statusText');
       const generateBtn = document.getElementById('generateBtn');
+      const stepper = document.getElementById('stepper');
+      const logsPanel = document.getElementById('logsPanel');
+      const logsContent = document.getElementById('logsContent');
+      const processStatus = document.getElementById('processStatus');
+      
+      let abortController = null;
+      let isRunning = false;
 
-      // ============ 导出配置（固定为 Tailwind CDN） ============
+      // ============ UI Helpers ============
+      function toggleLogs() {
+        logsContent.classList.toggle('open');
+        const isOpen = logsContent.classList.contains('open');
+        document.getElementById('logsToggleText').textContent = isOpen ? '收起详情' : '展开详情';
+        if(isOpen) logsContent.scrollTop = logsContent.scrollHeight;
+      }
+
+      function addLog(text, type = 'normal') {
+        const div = document.createElement('div');
+        div.className = `log-entry ${type}`;
+        div.textContent = typeof text === 'object' ? JSON.stringify(text) : text;
+        logsContent.appendChild(div);
+        logsContent.scrollTop = logsContent.scrollHeight;
+      }
+
+      function setStep(stepNum, status) {
+        const el = document.getElementById(`step-${stepNum}`);
+        if (!el) return;
+        el.className = `step ${status}`;
+        if (status === 'completed') {
+            el.querySelector('.step-circle').innerHTML = '✓';
+        } else if (status === 'active' || status === 'idle') {
+            el.querySelector('.step-circle').innerHTML = stepNum;
+        }
+      }
+
+      function resetUI() {
+        stepper.style.display = 'none';
+        logsPanel.style.display = 'none';
+        generateBtn.disabled = false;
+        generateBtn.innerHTML = `
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+          一键生成代码
+        `;
+        logsContent.innerHTML = '';
+        for(let i=1; i<=3; i++) {
+            const el = document.getElementById(`step-${i}`);
+            if(el) {
+                el.className = 'step';
+                el.querySelector('.step-circle').innerHTML = i;
+            }
+        }
+      }
+
+      // ============ Agent Logic ============
+      async function runAgentStep(sessionId, prompt, stepIndex, stepName) {
+        processStatus.textContent = `Processing: ${stepName}...`;
+        setStep(stepIndex, 'active');
+        addLog(`[Step ${stepIndex}] ${stepName} started...`, 'info');
+
+        try {
+          const response = await fetch(server + "/api/acp/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sessionId: sessionId,
+              messages: [{ role: "user", content: prompt }],
+            }),
+            signal: abortController.signal,
+          });
+
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let streamEnded = false;
+
+          while (!streamEnded) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value);
+            const lines = chunk.split("\n").filter(Boolean);
+
+            for (const line of lines) {
+              const prefix = line[0];
+              const data = line.slice(2);
+              if (prefix === "0") {
+                try {
+                  const txt = JSON.parse(data);
+                  addLog(txt);
+                } catch(e){}
+              } else if (prefix === "e") {
+                   let msg = data;
+                   try { msg = JSON.parse(data).error; } catch(e){}
+                   throw new Error(msg);
+              } else if (prefix === "d") {
+                  streamEnded = true;
+              }
+            }
+          }
+          
+          setStep(stepIndex, 'completed');
+          addLog(`[Step ${stepIndex}] Completed.`, 'success');
+        } catch (e) {
+            if (e.name === 'AbortError') return;
+            addLog(`Error: ${e.message}`, 'error');
+            setStep(stepIndex, 'error');
+            throw e;
+        }
+      }
+
+      // ============ Main Flow ============
+      generateBtn.addEventListener('click', async () => {
+        if (isRunning) return;
+        isRunning = true;
+        
+        // 1. Reset & Setup UI
+        generateBtn.disabled = true;
+        generateBtn.innerHTML = `
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 1s linear infinite;">
+            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
+          </svg>
+          生成中...
+        `;
+        if (!document.getElementById('style-spin')) {
+            const style = document.createElement('style');
+            style.id = 'style-spin';
+            style.innerHTML = `@keyframes spin { 100% { transform: rotate(360deg); } }`;
+            document.head.appendChild(style);
+        }
+        
+        stepper.style.display = 'flex';
+        logsPanel.style.display = 'flex';
+        if (!logsContent.classList.contains('open')) toggleLogs();
+        
+        abortController = new AbortController();
+        
+        try {
+            // 2. Trigger Data Export (Sync)
+            addLog('[Init] Syncing Figma data to server...', 'info');
+            setStep(1, 'active');
+            parent.postMessage({ pluginMessage: { type: 'generate-code' } }, '*');
+            
+            // Wait for backend (simulated)
+            await new Promise(r => setTimeout(r, 2000));
+            setStep(1, 'completed');
+
+            // 3. Initialize Agent Session
+            addLog('[Init] Creating Agent Session...', 'info');
+            const initRes = await fetch(server + "/api/acp/init-session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ apiKey: "" }), 
+            });
+            const initData = await initRes.json();
+            if (!initData.sessionId) throw new Error(initData.error || "Init failed");
+            const sessionId = initData.sessionId;
+            addLog(`[Init] Session ID: ${sessionId}`);
+
+            // 4. Run Analysis
+            await runAgentStep(
+                sessionId, 
+                `CRITICAL INSTRUCTIONS:
+1. First, use the list_files tool to list .claude/skills/ to confirm the directory exists.
+2. Then use the read_file tool to read the file at path: .claude/skills/figma-component-analyzer/SKILL.md
+3. After reading, execute EACH step described in that SKILL.md file using only standard tools (read_file, write_file, bash, etc.).
+4. Generate the component-blueprint.json file as the final output.
+WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
+                2, 
+                "分析布局结构"
+            );
+
+            // 5. Run Optimization
+            await runAgentStep(
+                sessionId,
+                `CRITICAL INSTRUCTIONS:
+1. First, use the list_files tool to list .claude/skills/ to see available skills.
+2. Then use the read_file tool to read the file at path: .claude/skills/figma-layout-optimizer/SKILL.md
+3. After reading, execute EACH step described in that SKILL.md file using only standard tools.
+4. Refactor the generated React code according to the instructions.
+WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
+                3,
+                "生成组件代码"
+            );
+
+            // Done
+            processStatus.textContent = "全部完成";
+            addLog('[Done] All tasks completed successfully!', 'success');
+            
+            // Cleanup session
+            await fetch(server + "/api/acp/cleanup-session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ sessionId }),
+            });
+
+            generateBtn.innerHTML = "✅ 生成完成";
+            setTimeout(() => {
+                isRunning = false;
+                resetUI();
+            }, 5000);
+
+        } catch (error) {
+            console.error(error);
+            processStatus.textContent = "发生错误";
+            addLog(`Failed: ${error.message}`, 'error');
+            generateBtn.textContent = "重试";
+            generateBtn.disabled = false;
+            isRunning = false;
+        }
+      });
+
+      // ============ Config & Checks ============
       const exportConfig = {
         mode: 'tailwind-cdn',
         tailwind: {
@@ -336,13 +713,6 @@
         }
       };
 
-      // ============ 一键生成按钮（暂时为空） ============
-      generateBtn.addEventListener('click', () => {
-        console.log('[UI] Generate button clicked (placeholder)');
-        // TODO: 实现一键生成逻辑
-      });
-
-      // ============ 服务器状态检测 ============
       async function ping() {
         try {
           const res = await fetch(server + '/health', { cache: 'no-store' });
@@ -350,9 +720,7 @@
             statusDot.className = 'status-dot connected';
             statusText.textContent = '已连接';
             statusText.className = 'status-value connected';
-          } else {
-            throw new Error('bad status');
-          }
+          } else { throw new Error('bad status'); }
         } catch (e) {
           statusDot.className = 'status-dot offline';
           statusText.textContent = '离线';
@@ -360,8 +728,10 @@
         }
       }
 
-      // 简单的一次性导出等待器
+      // ============ Messaging ============
       let pendingExportResolve = null;
+      let pendingPreviewResolve = null;
+
       async function requestExportMissing(ids) {
         return new Promise((resolve) => {
           pendingExportResolve = resolve;
@@ -369,8 +739,6 @@
         });
       }
 
-      // Request Figma native render (ground truth)
-      let pendingPreviewResolve = null;
       async function requestFigmaRender() {
         return new Promise((resolve) => {
           pendingPreviewResolve = resolve;
@@ -381,16 +749,17 @@
       window.onmessage = async (event) => {
         const msg = event.data && event.data.pluginMessage;
         if (!msg) return;
-        if (msg.type === 'send-composition') {
+
+        if (msg.type === 'generation-completed') {
+            addLog('[Sync] Data synced to server.', 'success');
+        } else if (msg.type === 'send-composition') {
           const comp = msg.composition || null;
           const imageIds = Array.isArray(msg.imageIds) ? msg.imageIds : [];
-          const hasChildren = comp && Array.isArray(comp.children) && comp.children.length > 0;
-          if (hasChildren) {
-            console.log('[UI] Received composition:', JSON.stringify(comp, null, 2).substring(0, 500));
-          }
-          if (!hasChildren) return;
+          
+          if (!(comp && Array.isArray(comp.children) && comp.children.length > 0)) return;
+
           try {
-            // ============ 1) 图片缺失检查与增量上传 ============
+            // 1) Images
             if (imageIds.length > 0) {
               let missing = imageIds;
               try {
@@ -400,15 +769,9 @@
                   body: JSON.stringify({ ids: imageIds })
                 });
                 if (resp.ok) {
-                  const data = await resp.json();
-                  missing = Array.isArray(data && data.missing) ? data.missing : [];
-                } else {
-                  missing = imageIds;
+                    missing = (await resp.json()).missing || [];
                 }
-              } catch (e) {
-                console.warn('[UI] /api/images/check failed, fallback to full export', e);
-                missing = imageIds;
-              }
+              } catch (e) { missing = imageIds; }
 
               if (missing.length > 0) {
                 const exportResult = await requestExportMissing(missing);
@@ -420,73 +783,59 @@
                 }
                 for (const batch of chunk(items, 50)) {
                   if (batch.length === 0) continue;
-                  const resp = await fetch(server + '/api/images/batch', {
+                  await fetch(server + '/api/images/batch', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ items: batch })
                   });
-                  if (!resp.ok) {
-                    console.warn('[UI] /api/images/batch failed with status', resp.status);
-                  }
                 }
               }
             }
-            // ============ 2) SVG 缺失检查与增量上传 ============
+            // 2) SVG
             try {
               const svgItems = [];
               (function walk(n) {
                 if (!n || n.visible === false) return;
-                if (typeof n._svgContent === 'string' && typeof n.svgId === 'string' && n._svgContent) {
+                if (n._svgContent && n.svgId) {
                   svgItems.push({ id: n.svgId, data: n._svgContent });
                 }
                 if (Array.isArray(n.children)) n.children.forEach(walk);
               })({ children: comp.children });
-              const svgIds = Array.from(new Set(svgItems.map(x => x.id)));
+              
+              const svgIds = [...new Set(svgItems.map(x => x.id))];
               if (svgIds.length > 0) {
-                const checkResp = await fetch(server + '/api/svgs/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: svgIds }) });
                 let missingSvgIds = svgIds;
-                if (checkResp.ok) {
-                  const data = await checkResp.json();
-                  missingSvgIds = Array.isArray(data && data.missing) ? data.missing : [];
-                }
+                try {
+                    const checkResp = await fetch(server + '/api/svgs/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: svgIds }) });
+                    if (checkResp.ok) missingSvgIds = (await checkResp.json()).missing || [];
+                } catch(e){}
+                
                 if (missingSvgIds.length > 0) {
                   const toUpload = svgItems.filter(x => missingSvgIds.includes(x.id));
                   if (toUpload.length > 0) {
-                    const uploadResp = await fetch(server + '/api/svgs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: toUpload }) });
-                    if (!uploadResp.ok) {
-                      console.error('[UI] svgs.batch failed:', uploadResp.status);
-                    }
+                    await fetch(server + '/api/svgs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: toUpload }) });
                   }
                 }
               }
-              function cleanupSvgContent(n) {
+              const cleanupSvgContent = (n) => {
                 if (!n || typeof n !== 'object') return;
                 delete n._svgContent;
                 delete n.svgContent;
                 if (Array.isArray(n.children)) n.children.forEach(cleanupSvgContent);
-              }
+              };
               cleanupSvgContent({ children: comp.children });
-            } catch (e) {
-              console.warn('[UI] SVG upload/cleanup skipped:', e);
-            }
-            // Get Figma render first (for comparison)
+            } catch (e) { }
+
+            // Get Figma render
             let figmaRender = null;
             try {
               const prev = await requestFigmaRender();
-              const base64 = (prev && typeof prev.base64 === 'string') ? prev.base64 : '';
-              if (base64 && base64.length > 0) {
-                const MAX_BASE64_CHARS = 8_000_000;
-                if (base64.length <= MAX_BASE64_CHARS) {
-                  figmaRender = { base64 };
-                } else {
-                  console.warn('[UI] Figma render too large, skip');
-                }
+              const base64 = (prev && prev.base64) ? prev.base64 : '';
+              if (base64.length > 0 && base64.length <= 8000000) {
+                figmaRender = { base64 };
               }
-            } catch (e) {
-              // Figma render is optional
-            }
+            } catch (e) {}
             
-            // Send composition with Figma render and export config
             await fetch(server + '/api/composition', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

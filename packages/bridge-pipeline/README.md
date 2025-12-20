@@ -20,7 +20,7 @@ npm install figma-html-bridge
 
 This package is designed to work with Figma plugin data. For complete implementation, working examples, and documentation, see:
 
-👉 **[Figma-Bridge Repository](https://github.com/kingkongshot/Figma-Bridge)**
+👉 **[km-figma2code Repository](https://github.com/kingkongshot/Figma-Bridge)**
 
 The repository includes:
 - **Complete Figma Plugin** - Extract design data with all required properties

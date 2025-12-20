@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 打包脚本 - 创建可分发的 figma2code-dist 包
+ * 打包脚本 - 创建可分发的 km-figma2code-dist 包
  * 
  * 使用方法：
  *   pnpm run pack:dist
  * 
  * 输出：
- *   dist/figma2code-dist.zip
+ *   dist/km-figma2code-dist.zip
  */
 
 import * as esbuild from 'esbuild';
@@ -16,7 +16,7 @@ import { execSync } from 'child_process';
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT, 'dist');
-const OUTPUT_DIR = path.join(DIST_DIR, 'figma2code');
+const OUTPUT_DIR = path.join(DIST_DIR, 'km-figma2code');
 
 // 清理并创建输出目录
 function ensureCleanDir(dir: string) {
@@ -48,7 +48,7 @@ function copyDir(src: string, dest: string) {
 }
 
 async function main() {
-  console.log('🚀 开始打包 figma2code-dist...\n');
+  console.log('🚀 开始打包 km-figma2code-dist...\n');
 
   // 1. 确保先构建
   console.log('📦 构建项目...');
@@ -123,7 +123,7 @@ const __bundle_filename = __filename;
 
   // 6. 创建 README
   console.log('\n📝 创建 README.md...');
-  const readme = `# Figma2Code
+  const readme = `# km-figma2code
 
 将 Figma 设计稿转换为 HTML/CSS 代码的工具。
 
@@ -162,24 +162,41 @@ node index.js
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/react-code/src/optimized'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'archives'), { recursive: true });
   fs.writeFileSync(path.join(OUTPUT_DIR, 'archives/.gitkeep'), '');
+  fs.mkdirSync(path.join(OUTPUT_DIR, '.claude/skills'), { recursive: true });
+  
+  // Copy skills recursively
+  console.log('\n📂 复制 skills...');
+  const skillsSourceDir = path.join(ROOT, '.claude/skills');
+  const skillsDestDir = path.join(OUTPUT_DIR, '.claude/skills');
+  if (fs.existsSync(skillsSourceDir)) {
+    if (typeof fs.cpSync === 'function') {
+        fs.cpSync(skillsSourceDir, skillsDestDir, { recursive: true, force: true });
+    } else {
+        // Fallback for older nodes if strictly needed, but Node 16+ has cpSync
+        // Simple recursive copy fallback omitted for brevity assuming modern env or reuse previous util
+         // Using the cpSync as this environment generally has it or use execSync
+         require('child_process').execSync(`cp -r "${skillsSourceDir}/" "${skillsDestDir}"`);
+    }
+  }
+
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/images'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/svgs'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/preview'), { recursive: true });
 
   // 8. 打包为 zip
   console.log('\n📦 创建 zip 包...');
-  const zipPath = path.join(DIST_DIR, 'figma2code-dist.zip');
+  const zipPath = path.join(DIST_DIR, 'km-figma2code-dist.zip');
   if (fs.existsSync(zipPath)) {
     fs.unlinkSync(zipPath);
   }
-  execSync(`cd "${DIST_DIR}" && zip -r figma2code-dist.zip figma2code`, { stdio: 'inherit' });
+  execSync(`cd "${DIST_DIR}" && zip -r km-figma2code-dist.zip km-figma2code`, { stdio: 'inherit' });
 
   // 9. 解压覆盖 (确保 dist 目录内容与 zip 一致)
   console.log('\n🔄 自动解压覆盖...');
   if (fs.existsSync(OUTPUT_DIR)) {
     fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
   }
-  execSync(`cd "${DIST_DIR}" && unzip -o figma2code-dist.zip`, { stdio: 'inherit' });
+  execSync(`cd "${DIST_DIR}" && unzip -o km-figma2code-dist.zip`, { stdio: 'inherit' });
 
   console.log('\n✅ 打包完成!');
   console.log(`   输出: ${zipPath}`);

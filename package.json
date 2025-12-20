@@ -1,5 +1,5 @@
 {
-  "name": "figma-bridge-monorepo",
+  "name": "km-figma2code-monorepo",
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "scripts": {
@@ -25,5 +25,9 @@
     "@types/node": "^20.11.24",
     "@types/parse5": "6.0.1",
     "esbuild": "^0.27.2"
+  },
+  "dependencies": {
+    "@mcpc-tech/acp-ai-provider": "^0.1.43",
+    "ai": "^5.0.0"
   }
 }

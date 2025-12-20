@@ -20,7 +20,7 @@ npm install figma-html-bridge
 
 这个包设计为配合 Figma 插件数据使用。完整实现、工作示例和文档请查看：
 
-👉 **[Figma-Bridge 仓库](https://github.com/kingkongshot/Figma-Bridge)**
+👉 **[km-figma2code 仓库](https://github.com/kingkongshot/Figma-Bridge)**
 
 仓库包含：
 - **完整 Figma 插件** - 提取设计数据及所有必需属性
