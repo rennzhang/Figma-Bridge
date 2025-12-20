@@ -14,6 +14,7 @@ import { createLogger, listLogFiles, readTail } from './utils/logger';
 import { formatCss, formatHtml } from './utils/format';
 import { resolveFromWorkspace } from './utils/paths';
 import { generateReact } from 'figma-html-bridge';
+import * as ArchiveService from './archiveService';
 
 const logger = createLogger('main');
 
@@ -1241,6 +1242,76 @@ app.all('/output/figma-render.png', (req, res) => {
   } else {
     logger.warn(`[figma-render] File not found at ${filePath}`);
     res.status(404).send('figma-render.png not found');
+  }
+});
+
+// Serve archive static files
+app.use('/archives', express.static(ArchiveService.ARCHIVES_ROOT));
+
+// Archive API routes
+app.get('/api/archives', async (_req, res) => {
+  try {
+    const archives = await ArchiveService.listArchives();
+    res.json(archives);
+  } catch (error: any) {
+    logger.error('[archives] Failed to list', error);
+    res.status(500).json({ error: 'Failed to list archives' });
+  }
+});
+
+app.post('/api/archive', async (req, res) => {
+  try {
+    const { name, note } = req.body;
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ error: 'Name is required' });
+    }
+    const result = await ArchiveService.createArchive(name.trim(), note?.trim());
+    res.json({ success: true, id: result.id, path: result.path });
+  } catch (error: any) {
+    logger.error('[archive] Failed to create', error);
+    res.status(500).json({ error: 'Failed to create archive' });
+  }
+});
+
+app.get('/api/archive/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const archive = await ArchiveService.getArchive(id);
+    if (!archive) {
+      return res.status(404).json({ error: 'Archive not found' });
+    }
+    res.json(archive);
+  } catch (error: any) {
+    logger.error('[archive] Failed to get', error);
+    res.status(500).json({ error: 'Failed to get archive' });
+  }
+});
+
+app.post('/api/archive/:id/load', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const success = await ArchiveService.loadArchiveToWorkspace(id);
+    if (!success) {
+      return res.status(404).json({ error: 'Archive not found' });
+    }
+    res.json({ success: true });
+  } catch (error: any) {
+    logger.error('[archive] Failed to load', error);
+    res.status(500).json({ error: 'Failed to load archive' });
+  }
+});
+
+app.delete('/api/archive/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const success = await ArchiveService.deleteArchive(id);
+    if (!success) {
+      return res.status(404).json({ error: 'Archive not found' });
+    }
+    res.json({ success: true });
+  } catch (error: any) {
+    logger.error('[archive] Failed to delete', error);
+    res.status(500).json({ error: 'Failed to delete archive' });
   }
 });
 

@@ -20,6 +20,10 @@ import { FullscreenPreview } from "@/components/features/FullscreenPreview";
 import { SettingsSidebar } from "@/components/features/SettingsSidebar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ProjectSelector } from "@/components/features/ProjectSelector";
+import { Archive } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ArchiveDialog } from "@/components/features/ArchiveDialog";
 
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 
@@ -192,8 +196,45 @@ function AppContent() {
   };
 
   const renderHeader = () => {
+    const { archiveRefreshTrigger, setArchiveDialogOpen, refresh } = usePreview();
+
     if (currentView === "react-compare") {
-      return <Header title="统一验证工作台" />;
+      const actions = (
+        <div className="flex items-center gap-2">
+          {/* Project Selector - Portable */}
+          <ProjectSelector
+            refreshTrigger={archiveRefreshTrigger}
+            onProjectLoad={async (id) => {
+              const res = await fetch(`/api/archive/${id}/load`, {
+                method: "POST",
+              });
+              if (res.ok) {
+                refresh(); // This will trigger a global refresh via EventSource
+              }
+            }}
+            onRefresh={refresh}
+          />
+
+          <div className="w-[1px] h-4 bg-border mx-1" />
+
+          {/* Archive Button */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-3"
+                onClick={() => setArchiveDialogOpen(true)}
+              >
+                <Archive className="h-4 w-4" />
+                <span className="text-xs">归档项目</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>将当前工作区的优化结果归档到本地</TooltipContent>
+          </Tooltip>
+        </div>
+      );
+      return <Header title="统一验证工作台" actions={actions} />;
     }
     if (currentView === "layers") {
       return <Header title="原始图层预览" />;
@@ -207,14 +248,34 @@ function AppContent() {
     return <Header title={currentView} />;
   };
 
+  const { archiveDialogOpen, setArchiveDialogOpen, triggerArchiveRefresh } = usePreview();
+
   return (
-    <MainLayout
-      renderSidebar={renderSidebar}
-      content={renderContent()}
-      properties={renderProperties()}
-      header={renderHeader()}
-      hideSidebar={currentView === "react-compare" || currentView === "fullscreen"}
-    />
+    <>
+      <MainLayout
+        renderSidebar={renderSidebar}
+        content={renderContent()}
+        properties={renderProperties()}
+        header={renderHeader()}
+        hideSidebar={currentView === "react-compare" || currentView === "fullscreen"}
+      />
+      <ArchiveDialog
+        open={archiveDialogOpen}
+        onOpenChange={setArchiveDialogOpen}
+        onArchive={async (name, note) => {
+          const res = await fetch("/api/archive", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, note }),
+          });
+          if (!res.ok) {
+            const data = await res.json();
+            throw new Error(data.error || "归档失败");
+          }
+          triggerArchiveRefresh();
+        }}
+      />
+    </>
   );
 }
 

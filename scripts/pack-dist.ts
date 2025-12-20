@@ -160,6 +160,7 @@ node index.js
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/html-code'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/react-code/src/generated'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/react-code/src/optimized'), { recursive: true });
+  fs.mkdirSync(path.join(OUTPUT_DIR, 'archives'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/images'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/svgs'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/preview'), { recursive: true });

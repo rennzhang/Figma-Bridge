@@ -25,9 +25,12 @@ import {
   FileCode,
   Download,
   Monitor,
+  Archive,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ExportDialog } from "./ExportDialog";
+import { ArchiveDialog } from "./ArchiveDialog";
+import { ProjectSelector } from "./ProjectSelector";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -57,6 +60,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
+import { usePreview } from "@/context/PreviewContext";
 
 interface VerificationWorkbenchProps {
   apiPrefix?: string;
@@ -74,6 +78,13 @@ export function VerificationWorkbench({
     "comparison" | "dev-html" | "dev-react"
   >("comparison");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const { 
+    archiveRefreshTrigger, 
+    archiveDialogOpen, 
+    setArchiveDialogOpen,
+    triggerArchiveRefresh,
+    refresh
+  } = usePreview();
 
   type ViewMode = "figma" | "baseline" | "generated" | "optimized";
 
@@ -1120,6 +1131,7 @@ export function VerificationWorkbench({
             </TooltipTrigger>
             <TooltipContent>刷新数据</TooltipContent>
           </Tooltip>
+          <div className="w-[1px] h-4 bg-border mx-1" />
 
           {/* Layout Dropdown - Only in Comparison Mode */}
           {mainMode === "comparison" && (
@@ -1151,23 +1163,7 @@ export function VerificationWorkbench({
             </DropdownMenu>
           )}
 
-          <div className="w-[1px] h-4 bg-border mx-1" />
 
-          {/* Fullscreen Button */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 gap-1.5 px-2.5 text-primary border-primary/20 hover:bg-primary/10"
-                onClick={() => navigate("/fullscreen")}
-              >
-                <Monitor className="h-3.5 w-3.5" />
-                <span className="text-xs">全屏预览</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>进入独立全屏比对模式</TooltipContent>
-          </Tooltip>
         </div>
       </div>
 
