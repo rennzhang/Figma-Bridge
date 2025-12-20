@@ -74,6 +74,9 @@ interface ZoomPanContainerProps {
   minScale?: number;
   maxScale?: number;
   sensitivity?: number;
+  disablePan?: boolean;
+  fixedCenter?: boolean;
+  showToolbar?: boolean;
 }
 
 export const ZoomPanContainer = forwardRef<
@@ -89,6 +92,9 @@ export const ZoomPanContainer = forwardRef<
     minScale = 0.1,
     maxScale = 10,
     sensitivity = 0.003,
+    disablePan = false,
+    fixedCenter = false,
+    showToolbar = true,
   },
   ref
 ) {
@@ -217,11 +223,11 @@ export const ZoomPanContainer = forwardRef<
           );
           const scaleRatio = newScale / scale;
 
-          x = mouseX - (mouseX - x) * scaleRatio;
-          y = mouseY - (mouseY - y) * scaleRatio;
+          x = fixedCenter ? 0 : mouseX - (mouseX - x) * scaleRatio;
+          y = fixedCenter ? 0 : mouseY - (mouseY - y) * scaleRatio;
           scale = newScale;
         }
-      } else {
+      } else if (!disablePan) {
         x -= e.deltaX;
         y -= e.deltaY;
       }
@@ -231,7 +237,7 @@ export const ZoomPanContainer = forwardRef<
       broadcastTransform();
       setDisplayScale(scale);
     },
-    [sensitivity, minScale, maxScale, applyTransformToDOM, broadcastTransform]
+    [sensitivity, minScale, maxScale, fixedCenter, disablePan, applyTransformToDOM, broadcastTransform]
   );
 
   useEffect(() => {
@@ -255,11 +261,11 @@ export const ZoomPanContainer = forwardRef<
 
   // 鼠标拖拽
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button === 0 || e.button === 1 || e.button === 2) {
+    if (!disablePan && (e.button === 0 || e.button === 1 || e.button === 2)) {
       isDragging.current = true;
       dragStart.current = { x: e.clientX, y: e.clientY };
     }
-  }, []);
+  }, [disablePan]);
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent) => {
@@ -322,6 +328,7 @@ export const ZoomPanContainer = forwardRef<
         ref={contentRef}
         className={cn(
           "zoom-pan-content absolute origin-center w-full h-full",
+          fixedCenter && "flex items-center justify-center inset-0",
           contentClassName
         )}
         style={{
@@ -332,51 +339,53 @@ export const ZoomPanContainer = forwardRef<
         {children}
       </div>
 
-      <div
-        className="zoom-pan-toolbar absolute bottom-4 right-4 flex items-center gap-1 rounded-full bg-background/90 p-1 shadow-md border backdrop-blur-sm z-50 transition-opacity hover:opacity-100 opacity-80"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 rounded-full hover:bg-muted"
-          onClick={() => adjustScale(-0.1)}
-          title="缩小"
+      {showToolbar && (
+        <div
+          className="zoom-pan-toolbar absolute bottom-4 right-4 flex items-center gap-1 rounded-full bg-background/90 p-1 shadow-md border backdrop-blur-sm z-50 transition-opacity hover:opacity-100 opacity-80 pointer-events-auto"
+          onMouseDown={(e) => e.stopPropagation()}
         >
-          <Minus className="h-3.5 w-3.5" />
-        </Button>
-        <span className="min-w-[3rem] text-center text-xs font-medium tabular-nums select-none">
-          {Math.round(displayScale * 100)}%
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 rounded-full hover:bg-muted"
-          onClick={() => adjustScale(0.1)}
-          title="放大"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </Button>
-        <div className="mx-1 h-3 w-[1px] bg-border" />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 rounded-full hover:bg-muted"
-          onClick={fitToScreen}
-          title="适应屏幕"
-        >
-          <Scan className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 rounded-full hover:bg-muted"
-          onClick={resetView}
-          title="重置视图 (100%)"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-full hover:bg-muted"
+            onClick={() => adjustScale(-0.1)}
+            title="缩小"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </Button>
+          <span className="min-w-[3rem] text-center text-xs font-medium tabular-nums select-none">
+            {Math.round(displayScale * 100)}%
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-full hover:bg-muted"
+            onClick={() => adjustScale(0.1)}
+            title="放大"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </Button>
+          <div className="mx-1 h-3 w-[1px] bg-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-full hover:bg-muted"
+            onClick={fitToScreen}
+            title="适应屏幕"
+          >
+            <Scan className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-full hover:bg-muted"
+            onClick={resetView}
+            title="重置视图 (100%)"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 });

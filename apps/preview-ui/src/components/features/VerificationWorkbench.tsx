@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Columns,
   Rows,
+  Split,
   RefreshCw,
   Sparkles,
   Image,
@@ -61,21 +62,27 @@ export function VerificationWorkbench({
     "comparison" | "dev-html" | "dev-react"
   >("comparison");
 
-  const [layoutMode, setLayoutMode] = useState<"horizontal" | "vertical">(
+  type ViewMode = "figma" | "baseline" | "generated" | "optimized";
+
+  const [layoutMode, setLayoutMode] = useState<"horizontal" | "vertical" | "swipe">(
     "horizontal"
   );
+  const [swipePos, setSwipePos] = useState(50);
+  const [isResizingSwipe, setIsResizingSwipe] = useState(false);
+  const swipeContainerRef = useRef<HTMLDivElement>(null);
 
-  // React Source Mode: generated (原始生成) vs optimized (AI优化后)
-  const [reactSourceMode, setReactSourceMode] = useState<"generated" | "optimized">("optimized");
+  // 双侧视图模式状态
+  const [leftViewMode, setLeftViewMode] = useState<ViewMode>("figma");
+  const [rightViewMode, setRightViewMode] = useState<ViewMode>("generated");
+
   const [hasOptimized, setHasOptimized] = useState(false);
   const [optimizedPageCode, setOptimizedPageCode] = useState<string>("");
   const [optimizedComponents, setOptimizedComponents] = useState<any[]>([]);
   const [optimizedComponentCodes, setOptimizedComponentCodes] = useState<Record<string, string>>({});
 
-  // Baseline Mode: html (渲染预览) vs png (原始设计稿)
-  const [baselineMode, setBaselineMode] = useState<"html" | "png">("png");
-  const [hasFigmaRender, setHasFigmaRender] = useState(false);
   const [figmaRenderUrl, setFigmaRenderUrl] = useState<string>("");
+
+  // 这里的 baselineMode 和 reactSourceMode 引用将在重构过程中被 leftViewMode/rightViewMode 替代
 
   // Data State
   const [htmlContent, setHtmlContent] = useState<string>("");
@@ -118,12 +125,20 @@ export function VerificationWorkbench({
     }
   }, [devMode, mainMode]);
 
-  // 当关闭 Dev Mode 时，如果左侧显示 HTML 则切回设计稿
+  // 当关闭 Dev Mode 时，如果左侧或右侧显示 HTML 则切回设计稿
   useEffect(() => {
-    if (!devMode && baselineMode === "html") {
-      setBaselineMode("png");
+    if (!devMode) {
+      if (leftViewMode === "baseline") setLeftViewMode("figma");
+      if (rightViewMode === "baseline") setRightViewMode("figma");
     }
-  }, [devMode, baselineMode]);
+  }, [devMode, leftViewMode, rightViewMode]);
+
+  // 自动切换到优化版逻辑
+  useEffect(() => {
+    if (hasOptimized) {
+      setRightViewMode("optimized");
+    }
+  }, [hasOptimized]);
 
   const refreshData = useCallback(() => {
     // ... existing refresh logic ...
@@ -223,16 +238,14 @@ export function VerificationWorkbench({
     fetch(pngUrl, { method: "HEAD" })
       .then((res) => {
         if (res.ok) {
-          setHasFigmaRender(true);
           setFigmaRenderUrl(pngUrl);
           console.log("[VerificationWorkbench] figma-render.png available");
         } else {
-          setHasFigmaRender(false);
           setFigmaRenderUrl("");
         }
       })
-      .catch(() => {
-        setHasFigmaRender(false);
+      .catch((e) => {
+        console.error("Failed to check figma-render.png", e);
         setFigmaRenderUrl("");
       });
   }, [apiPrefix]);
@@ -247,11 +260,10 @@ export function VerificationWorkbench({
   // Debug: Monitor baselineMode and figmaRenderUrl changes
   useEffect(() => {
     console.log("[VerificationWorkbench] State changed:", {
-      baselineMode,
-      hasFigmaRender,
+      leftViewMode,
       figmaRenderUrl,
     });
-  }, [baselineMode, hasFigmaRender, figmaRenderUrl]);
+  }, [leftViewMode, figmaRenderUrl]);
 
   // SSE Auto Refresh - 监听服务器的 composition 事件
   useEffect(() => {
@@ -343,14 +355,105 @@ export function VerificationWorkbench({
   // React Folder: 根据 mainMode 和 reactSourceMode 打开对应的文件夹
   const openReactFolder = () => {
     // Dev (React) 模式下总是打开 generated，Comparison 模式下根据 reactSourceMode 决定
-    const folder = mainMode === "dev-react" || reactSourceMode === "generated"
+    const folder = mainMode === "dev-react" || rightViewMode === "generated"
       ? "output/react-code/src/generated"
       : "output/react-code/src/optimized";
-    console.log("[VerificationWorkbench] Opening React folder:", { mainMode, reactSourceMode, folder });
+    console.log("[VerificationWorkbench] Opening React folder:", { mainMode, rightViewMode, folder });
     handleOpen(folder, "file");
   };
   const openReactBrowser = () =>
     handleOpen("http://localhost:5188/", "url");
+
+  // --- Render Helpers ---
+  const renderView = (mode: ViewMode) => {
+    console.log("[VerificationWorkbench] renderView:", { mode, figmaRenderUrl });
+    switch (mode) {
+      case "figma":
+        if (!figmaRenderUrl) {
+          return (
+            <div className="w-full h-full flex items-center justify-center text-muted-foreground bg-muted/20">
+              <Image className="h-8 w-8 mb-2 opacity-20" />
+              <span className="text-xs">未找到设计稿渲染图 (figma-render.png)</span>
+            </div>
+          );
+        }
+        return (
+          <img
+            src={figmaRenderUrl}
+            alt="Figma Design"
+            className="w-full h-full object-contain"
+          />
+        );
+      case "baseline":
+        return (
+          <iframe
+            srcDoc={getHtmlPreview()}
+            className="w-full h-full border-none pointer-events-none"
+            title="HTML Baseline"
+          />
+        );
+      case "generated":
+        return (
+          <PagePreview
+            filePath="Page.tsx"
+            code={pageCode}
+            componentBasePath="src/generated"
+            className="h-full w-full"
+          />
+        );
+      case "optimized":
+        return (
+          <PagePreview
+            filePath="Page.tsx"
+            code={optimizedPageCode}
+            componentBasePath="src/optimized"
+            className="h-full w-full"
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const ViewModeSelector = ({ 
+    value, 
+    onValueChange, 
+    side 
+  }: { 
+    value: ViewMode, 
+    onValueChange: (v: ViewMode) => void,
+    side: "left" | "right"
+  }) => (
+    <div className="flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 pointer-events-auto shrink-0">
+      <Select value={value} onValueChange={(v) => onValueChange(v as ViewMode)}>
+        <SelectTrigger className="h-7 min-w-[110px] w-auto text-xs border-none bg-transparent gap-1 focus:ring-0">
+          <SelectValue placeholder="选择模式" className="whitespace-nowrap" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="figma" className="text-xs">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <Image className="h-3 w-3" /> 🎨 设计稿
+            </div>
+          </SelectItem>
+          <SelectItem value="baseline" className="text-xs" disabled={!devMode}>
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <FileCode className="h-3 w-3" /> 🌐 HTML 预览
+            </div>
+          </SelectItem>
+          <SelectItem value="generated" className="text-xs">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <Code2 className="h-3 w-3" /> 🤖 生成版 React
+            </div>
+          </SelectItem>
+          <SelectItem value="optimized" className="text-xs" disabled={!hasOptimized}>
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <Sparkles className="h-3 w-3" /> ✨ 优化版 React
+            </div>
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
 
   // --- Views ---
 
@@ -366,128 +469,192 @@ export function VerificationWorkbench({
   }, [htmlContent]);
 
   const reactStats = useMemo(() => {
-    const code = reactSourceMode === "optimized" ? optimizedPageCode : pageCode;
-    const comps = reactSourceMode === "optimized" ? optimizedComponents : components;
-    if (!code) return null;
+    // 根据左右两侧选中的模式决定统计哪部分
+    // 优先显示右侧由于它是主要的预览区
+    const activeMode = rightViewMode === "optimized" || rightViewMode === "generated" ? rightViewMode : leftViewMode;
+    const code = activeMode === "optimized" ? optimizedPageCode : pageCode;
+    const comps = activeMode === "optimized" ? optimizedComponents : components;
+    
+    if (!code || (activeMode !== "optimized" && activeMode !== "generated")) return null;
+
     const lines = code.split("\n").length;
     const chars = code.length;
     const componentCount = comps.length;
     const resourceMatches =
       code.match(/(?:src="|url\()['"]?([^'"()]+)/g) || [];
     const resources = resourceMatches.length;
-    const stats = { lines, chars, componentCount, resources };
-    console.log("[VerificationWorkbench] reactStats updated:", {
-      mode: reactSourceMode,
-      stats,
-      hasOptimizedCode: !!optimizedPageCode,
-      hasGeneratedCode: !!pageCode,
-      optimizedCompsCount: optimizedComponents.length,
-      generatedCompsCount: components.length
-    });
-    return stats;
-  }, [pageCode, components, optimizedPageCode, optimizedComponents, reactSourceMode]);
+    
+    return { lines, chars, componentCount, resources };
+  }, [pageCode, components, optimizedPageCode, optimizedComponents, leftViewMode, rightViewMode]);
 
   // Debug: Monitor reactSourceMode and reactStats changes
   useEffect(() => {
     console.log("[VerificationWorkbench] React mode/stats changed:", {
-      reactSourceMode,
+      rightViewMode,
       reactStats,
       hasOptimized
     });
-  }, [reactSourceMode, reactStats, hasOptimized]);
+  }, [rightViewMode, reactStats, hasOptimized]);
 
-  // --- Helper Functions (Not Components) ---
-  const getComparisonView = () => (
-    <div className="comparison-view h-full flex flex-col">
-      <div className="comparison-view-content flex-1 overflow-hidden relative">
-        <ZoomPanSyncGroup>
-          <ResizablePanelGroup direction={layoutMode}>
-            <ResizablePanel
-              defaultSize={50}
-              minSize={20}
-              className="comparison-panel-html relative bg-preview border-r"
-            >
-              <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
-                <div className="flex flex-row items-center gap-2">
-                  {/* Baseline Mode Toggle: HTML vs PNG */}
-                  <div className="baseline-mode-toggle flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 gap-0.5 pointer-events-auto">
-                    {/* HTML 按钮：仅在 Dev 模式下显示 */}
-                    {devMode && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            onClick={() => setBaselineMode("html")}
-                            className={cn(
-                              "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
-                              baselineMode === "html"
-                                ? "bg-primary text-primary-foreground"
-                                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                            )}
-                          >
-                            <FileCode className="h-3 w-3" />
-                            HTML
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>HTML 渲染预览</TooltipContent>
-                      </Tooltip>
-                    )}
-                    {/* 设计稿按钮：始终显示 */}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          onClick={() => {
-                            if (hasFigmaRender) {
-                              console.log("[VerificationWorkbench] Switching to PNG mode, URL:", figmaRenderUrl);
-                              setBaselineMode("png");
-                            }
-                          }}
-                          disabled={!hasFigmaRender}
-                          className={cn(
-                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
-                            baselineMode === "png"
-                              ? "bg-primary text-primary-foreground"
-                              : hasFigmaRender
-                                ? "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                                : "text-muted-foreground/40 cursor-not-allowed"
-                          )}
-                        >
-                          <Image className="h-3 w-3" />
-                          设计稿
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {hasFigmaRender ? "Figma 原始设计稿（选中图层的截图）" : "尚无设计稿图片"}
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                  {/* HTML 统计信息：仅在显示 HTML 时显示 */}
-                  {baselineMode === "html" && htmlStats && (
-                    <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {htmlStats.lines} lines
-                        </TooltipTrigger>
-                        <TooltipContent>Total Lines of Code</TooltipContent>
-                      </Tooltip>
-                      <span>•</span>
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {htmlStats.resources} res
-                        </TooltipTrigger>
-                        <TooltipContent>Total Resources</TooltipContent>
-                      </Tooltip>
-                      <span>•</span>
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {htmlStats.chars} ch
-                        </TooltipTrigger>
-                        <TooltipContent>Total Character Count</TooltipContent>
-                      </Tooltip>
+  const getComparisonView = () => {
+    if (layoutMode === "swipe") {
+      return (
+        <div className="comparison-view h-full flex flex-col">
+          <div
+            ref={swipeContainerRef}
+            className={cn(
+              "comparison-view-content flex-1 overflow-hidden relative group",
+              isResizingSwipe && "cursor-col-resize select-none"
+            )}
+            onMouseMove={(e) => {
+              if (isResizingSwipe && swipeContainerRef.current) {
+                const rect = swipeContainerRef.current.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const pos = Math.max(0, Math.min(100, (x / rect.width) * 100));
+                setSwipePos(pos);
+              }
+            }}
+            onMouseUp={() => setIsResizingSwipe(false)}
+            onMouseLeave={() => setIsResizingSwipe(false)}
+          >
+            <ZoomPanSyncGroup>
+              {/* Bottom Layer: Left Layer */}
+              <div className="absolute inset-0">
+                <ZoomPanContainer
+                  className="w-full h-full bg-preview bg-[url('/bg-grid.svg')] pointer-events-none"
+                  contentClassName="flex items-center justify-center inset-0 pointer-events-auto"
+                  disablePan={true}
+                  fixedCenter={true}
+                  showToolbar={false}
+                >
+                  <div className="relative w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0 overflow-hidden">
+                    <div className="absolute inset-0">
+                      {renderView(leftViewMode)}
                     </div>
-                  )}
-                </div>
-                {/* Actions - 仅在 Dev 模式且显示 HTML 时显示 */}
-                {devMode && baselineMode === "html" && (
+                  </div>
+                </ZoomPanContainer>
+              </div>
+
+              {/* Top Layer: Right Layer (Clipped) */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  clipPath: `inset(0 0 0 ${swipePos}%)`,
+                }}
+              >
+                <ZoomPanContainer
+                  className="w-full h-full bg-transparent pointer-events-none"
+                  contentClassName="flex items-center justify-center inset-0 pointer-events-auto"
+                  disablePan={true}
+                  fixedCenter={true}
+                  showToolbar={true}
+                >
+                  <div className="relative w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0 overflow-hidden">
+                    {renderView(rightViewMode)}
+                  </div>
+                </ZoomPanContainer>
+              </div>
+            </ZoomPanSyncGroup>
+
+            {/* Overlay Header - Floating for Swipe Mode */}
+            <div className="absolute top-2 left-2 z-20 right-2 flex items-start justify-between pointer-events-none">
+              <ViewModeSelector 
+                value={leftViewMode} 
+                onValueChange={setLeftViewMode} 
+                side="left" 
+              />
+              <ViewModeSelector 
+                value={rightViewMode} 
+                onValueChange={setRightViewMode} 
+                side="right" 
+              />
+            </div>
+
+            {/* Slider Divider Hit Area */}
+            <div
+              className="absolute top-0 bottom-0 z-30 w-10 -ml-5 cursor-col-resize flex justify-center group/divider"
+              style={{ left: `${swipePos}%` }}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setIsResizingSwipe(true);
+              }}
+            >
+              {/* Visual 1px Line */}
+              <div
+                className={cn(
+                  "w-[1px] h-full bg-primary/20 group-hover/divider:bg-primary transition-colors",
+                  isResizingSwipe && "bg-primary"
+                )}
+              />
+              
+              {/* Draggable Circle Button */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 bg-primary rounded-full shadow-lg flex items-center justify-center text-primary-foreground pointer-events-none group-active/divider:scale-95 transition-transform">
+                <Split className="h-4 w-4 rotate-90" />
+              </div>
+            </div>
+
+            {/* Labels */}
+            <div
+              className="absolute bottom-4 left-4 z-20 px-2 py-1 bg-background/80 backdrop-blur rounded text-[10px] text-muted-foreground border shadow-sm pointer-events-none transition-opacity group-hover:opacity-100 opacity-40"
+              style={{ display: swipePos > 10 ? "block" : "none" }}
+            >
+              ← {leftViewMode === "figma" ? "设计稿" : leftViewMode === "baseline" ? "HTML" : leftViewMode === "optimized" ? "优化版" : "生成版"}
+            </div>
+            <div
+              className="absolute bottom-4 right-4 z-20 px-2 py-1 bg-background/80 backdrop-blur rounded text-[10px] text-muted-foreground border shadow-sm pointer-events-none transition-opacity group-hover:opacity-100 opacity-40"
+              style={{ display: swipePos < 90 ? "block" : "none" }}
+            >
+              {rightViewMode === "figma" ? "设计稿" : rightViewMode === "baseline" ? "HTML" : rightViewMode === "optimized" ? "优化版" : "生成版"} →
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="comparison-view h-full flex flex-col">
+        <div className="comparison-view-content flex-1 overflow-hidden relative">
+          <ZoomPanSyncGroup>
+            <ResizablePanelGroup direction={layoutMode as "horizontal" | "vertical"}>
+              <ResizablePanel
+                defaultSize={50}
+                minSize={20}
+                className="comparison-panel-html relative bg-preview border-r overflow-hidden"
+              >
+                <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none flex-nowrap">
+                  <div className="flex flex-row items-center gap-2 flex-nowrap min-w-0">
+                    <ViewModeSelector 
+                      value={leftViewMode} 
+                      onValueChange={setLeftViewMode} 
+                      side="left" 
+                    />
+                    
+                    {leftViewMode === "baseline" && htmlStats && (
+                      <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
+                        <Tooltip>
+                          <TooltipTrigger className="hover:text-foreground cursor-help">
+                            {htmlStats.lines} lines
+                          </TooltipTrigger>
+                          <TooltipContent>Total Lines of Code</TooltipContent>
+                        </Tooltip>
+                        <span>•</span>
+                        <Tooltip>
+                          <TooltipTrigger className="hover:text-foreground cursor-help">
+                            {htmlStats.resources} res
+                          </TooltipTrigger>
+                          <TooltipContent>Total Resources</TooltipContent>
+                        </Tooltip>
+                        <span>•</span>
+                        <Tooltip>
+                          <TooltipTrigger className="hover:text-foreground cursor-help">
+                            {htmlStats.chars} ch
+                          </TooltipTrigger>
+                          <TooltipContent>Total Character Count</TooltipContent>
+                        </Tooltip>
+                      </div>
+                    )}
+                  </div>
+                  {/* Actions - 仅在选中的是 baseline 或 React 模式时显示相关操作 */}
                   <div className="comparison-panel-actions flex gap-1 pointer-events-auto bg-background/80 backdrop-blur p-1 rounded border shadow-sm">
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -495,12 +662,12 @@ export function VerificationWorkbench({
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
-                          onClick={openHtmlFolder}
+                          onClick={leftViewMode === "baseline" ? openHtmlFolder : openReactFolder}
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>Open Output Folder</TooltipContent>
+                      <TooltipContent>Open Folder</TooltipContent>
                     </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -508,7 +675,7 @@ export function VerificationWorkbench({
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
-                          onClick={openHtmlBrowser}
+                          onClick={leftViewMode === "baseline" ? openHtmlBrowser : openReactBrowser}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </Button>
@@ -516,172 +683,97 @@ export function VerificationWorkbench({
                       <TooltipContent>Open in Browser</TooltipContent>
                     </Tooltip>
                   </div>
-                )}
-              </div>
-              <ZoomPanContainer
-                ref={leftContainerRef}
-                className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
-                contentClassName="flex items-center justify-center"
-              >
-                <div className="comparison-preview-html w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0">
-                  {baselineMode === "html" ? (
-                    <iframe
-                      srcDoc={getHtmlPreview()}
-                      className="w-full h-full border-none pointer-events-none"
-                      title="HTML Baseline"
-                    />
-                  ) : (
-                    <img
-                      src={figmaRenderUrl}
-                      alt="Figma Design"
-                      className="figma-design-preview w-full h-full object-contain"
-                      onLoad={() => console.log("[VerificationWorkbench] Figma image loaded:", figmaRenderUrl)}
-                      onError={(e) => console.error("[VerificationWorkbench] Figma image load error:", figmaRenderUrl, e)}
-                    />
-                  )}
                 </div>
-              </ZoomPanContainer>
-            </ResizablePanel>
+                <ZoomPanContainer
+                  ref={leftContainerRef}
+                  className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
+                  contentClassName="flex items-center justify-center"
+                >
+                  <div className="comparison-preview-html w-[1000px] h-[600px] shadow-lg bg-white box-border shrink-0">
+                    {renderView(leftViewMode)}
+                  </div>
+                </ZoomPanContainer>
+              </ResizablePanel>
 
-            <ResizableHandle withHandle />
+              <ResizableHandle withHandle />
 
-            <ResizablePanel
-              defaultSize={50}
-              minSize={20}
-              className="comparison-panel-react relative bg-preview"
-            >
-              <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none">
-                <div className="flex flex-row items-center gap-2">
-                  {/* Source Mode Toggle: Generated vs Optimized */}
-                  <div className="react-source-toggle flex bg-background/80 backdrop-blur rounded border shadow-sm p-0.5 gap-0.5 pointer-events-auto">
+              <ResizablePanel
+                defaultSize={50}
+                minSize={20}
+                className="comparison-panel-react relative bg-preview overflow-hidden"
+              >
+                <div className="comparison-panel-header absolute top-2 left-2 z-10 right-2 flex items-start justify-between pointer-events-none flex-nowrap">
+                  <div className="flex flex-row items-center gap-2 flex-nowrap min-w-0">
+                    <ViewModeSelector 
+                      value={rightViewMode} 
+                      onValueChange={setRightViewMode} 
+                      side="right" 
+                    />
+                    
+                    {(rightViewMode === "optimized" || rightViewMode === "generated") && reactStats && (
+                      <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
+                        <Tooltip>
+                          <TooltipTrigger className="hover:text-foreground cursor-help">
+                            {reactStats.lines} lines
+                          </TooltipTrigger>
+                          <TooltipContent>Total Lines of Code</TooltipContent>
+                        </Tooltip>
+                        <span>•</span>
+                        <Tooltip>
+                          <TooltipTrigger className="hover:text-foreground cursor-help">
+                            {reactStats.componentCount} comp
+                          </TooltipTrigger>
+                          <TooltipContent>Components Count</TooltipContent>
+                        </Tooltip>
+                      </div>
+                    )}
+                  </div>
+                  {/* Actions */}
+                  <div className="comparison-panel-actions flex gap-1 pointer-events-auto bg-background/80 backdrop-blur p-1 rounded border shadow-sm">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
-                          onClick={() => setReactSourceMode("generated")}
-                          className={cn(
-                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
-                            reactSourceMode === "generated"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                          )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={rightViewMode === "baseline" ? openHtmlFolder : openReactFolder}
                         >
-                          <Code2 className="h-3 w-3" />
-                          生成版
-                        </button>
+                          <FolderOpen className="h-3.5 w-3.5" />
+                        </Button>
                       </TooltipTrigger>
-                      <TooltipContent>原始机器生成代码</TooltipContent>
+                      <TooltipContent>Open Folder</TooltipContent>
                     </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
-                          onClick={() => hasOptimized && setReactSourceMode("optimized")}
-                          disabled={!hasOptimized}
-                          className={cn(
-                            "px-2 py-1 text-xs rounded transition-colors flex items-center gap-1",
-                            reactSourceMode === "optimized"
-                              ? "bg-primary text-primary-foreground"
-                              : hasOptimized
-                                ? "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                                : "text-muted-foreground/40 cursor-not-allowed"
-                          )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={rightViewMode === "baseline" ? openHtmlBrowser : openReactBrowser}
                         >
-                          <Sparkles className="h-3 w-3" />
-                          优化版
-                        </button>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Button>
                       </TooltipTrigger>
-                      <TooltipContent>
-                        {hasOptimized ? "AI 优化后代码" : "尚无优化版本 (使用 figma-layout-optimizer skill 生成)"}
-                      </TooltipContent>
+                      <TooltipContent>Open in Browser</TooltipContent>
                     </Tooltip>
                   </div>
-                  {reactStats && (
-                    <div className="bg-background/80 backdrop-blur px-2 py-1 rounded text-[10px] text-muted-foreground border shadow-sm flex flex-row items-center gap-2 pointer-events-auto">
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {reactStats.lines} lines
-                        </TooltipTrigger>
-                        <TooltipContent>Total Lines of Code</TooltipContent>
-                      </Tooltip>
-                      <span>•</span>
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {reactStats.resources} res
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          Total Resources (Images, etc.)
-                        </TooltipContent>
-                      </Tooltip>
-                      <span>•</span>
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {reactStats.chars} ch
-                        </TooltipTrigger>
-                        <TooltipContent>Total Characters</TooltipContent>
-                      </Tooltip>
-                      <span>•</span>
-                      <Tooltip>
-                        <TooltipTrigger className="hover:text-foreground cursor-help">
-                          {reactStats.componentCount} comp
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          Extracted Components Count
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  )}
                 </div>
-                {/* Actions */}
-                <div className="comparison-panel-actions flex gap-1 pointer-events-auto bg-background/80 backdrop-blur p-1 rounded border shadow-sm">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={openReactFolder}
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Open Source Folder</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={openReactBrowser}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {hasOptimized ? "在浏览器中打开" : "尚无优化版本，无法打开预览"}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              </div>
-              <ZoomPanContainer
-                ref={rightContainerRef}
-                className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
-                contentClassName="flex items-center justify-center"
-              >
-                <div className="comparison-preview-react w-[1000px] h-[600px] shadow-lg bg-white box-border overflow-hidden shrink-0">
-                  <PagePreview
-                    filePath="Page.tsx"
-                    code={reactSourceMode === "optimized" ? optimizedPageCode : pageCode}
-                    componentBasePath={reactSourceMode === "optimized" ? "src/optimized" : "src/generated"}
-                    className="h-full w-full pointer-events-none"
-                  />
-                </div>
-              </ZoomPanContainer>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </ZoomPanSyncGroup>
+                <ZoomPanContainer
+                  ref={rightContainerRef}
+                  className="w-full h-full bg-preview bg-[url('/bg-grid.svg')]"
+                  contentClassName="flex items-center justify-center"
+                >
+                  <div className="comparison-preview-react w-[1000px] h-[600px] shadow-lg bg-white box-border overflow-hidden shrink-0">
+                    {renderView(rightViewMode)}
+                  </div>
+                </ZoomPanContainer>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          </ZoomPanSyncGroup>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const getDevView = (type: "html" | "react") => {
     const isHtml = type === "html";
@@ -1030,6 +1122,19 @@ export function VerificationWorkbench({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>垂直拆分</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={layoutMode === "swipe" ? "secondary" : "ghost"}
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => setLayoutMode("swipe")}
+                  >
+                    <Split className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>滑动对比</TooltipContent>
               </Tooltip>
             </div>
           )}
