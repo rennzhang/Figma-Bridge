@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "figma-bridge": {
+      "url": "http://localhost:7788/mcp/sse?clientId=cursor"
+    }
+  }
+}

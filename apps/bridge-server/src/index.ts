@@ -161,6 +161,11 @@ app.post('/api/task/stop', (req, res) => {
 import { acpRouter } from './acp';
 app.use('/api/acp', acpRouter);
 
+// MCP SSE for IDE integration (Antigravity, Cursor, VSCode)
+import { createMcpRouter } from './mcp';
+const mcpRouter = createMcpRouter(`http://localhost:${PORT}`);
+app.use('/mcp', mcpRouter);
+
 app.get('/health', (_req, res) => {
   res.status(200).send('ok');
 });
