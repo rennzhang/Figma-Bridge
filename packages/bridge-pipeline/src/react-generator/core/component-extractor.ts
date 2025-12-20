@@ -458,6 +458,55 @@ export class ComponentExtractor {
     }
 
 
+    /**
+     * Extract components WITHOUT replacing the AST.
+     * This allows the caller to deduplicate names before replacement.
+     */
+    public extractWithoutReplacement(): ExtractedComponent[] {
+        console.log('Starting extraction (ReactAST)...');
+        this.computeHashes(this.root);
+        console.log(`Total unique structure hashes: ${this.structureCounts.size}`);
+
+        // Ensure parents are populated for replacement logic
+        this.populateParents(this.root);
+
+        const candidates = this.findCandidates(); // returns { hash, instances, complexity }[]
+        console.log(`Found ${candidates.length} candidates. Analyzing props...`);
+
+        const extractedComponents: ExtractedComponent[] = [];
+
+        // Analyze all candidates without replacing
+        for (let i = 0; i < candidates.length; i++) {
+            const candidate = candidates[i];
+            const extracted = this.analyzeCandidate(candidate, i);
+            extractedComponents.push(extracted);
+        }
+
+        return extractedComponents;
+    }
+
+    /**
+     * Replace instances in the AST with component nodes.
+     * Call this AFTER deduplicating component names.
+     */
+    public replaceAndGetCompositeAST(components: ExtractedComponent[]): ReactAstNode {
+        // Ensure parents are populated
+        this.populateParents(this.root);
+
+        // Replace in order (smaller components first)
+        for (const comp of components) {
+            for (const instance of comp.instances) {
+                this.replaceInstanceWithComponent(instance, comp);
+            }
+        }
+
+        return this.root;
+    }
+
+    /**
+     * Legacy method: Extract AND replace in one step.
+     * @deprecated Use extractWithoutReplacement() + replaceAndGetCompositeAST() for proper name deduplication
+     */
     public extract(): ExtractedComponent[] {
         console.log('Starting extraction (ReactAST)...');
         this.computeHashes(this.root);

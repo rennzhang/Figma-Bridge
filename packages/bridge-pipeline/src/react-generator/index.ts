@@ -80,9 +80,12 @@ export async function generateReact(options: GenerateOptions) {
         try {
             const { ComponentExtractor } = require('./core/component-extractor');
             const extractor = new ComponentExtractor(ast); // Note: Extractor holds reference to ast
-            const candidates = extractor.extract();
+            
+            // 1. Extract components (just analysis, no AST replacement yet)
+            const candidates = extractor.extractWithoutReplacement();
 
-            // Deduplicate component names (add hash suffix if duplicated)
+            // 2. Deduplicate component names (add hash suffix if duplicated)
+            // This MUST happen BEFORE AST replacement so that component nodes use correct names
             const nameCount = new Map<string, number>();
             for (const comp of candidates) {
                 const count = nameCount.get(comp.name) || 0;
@@ -97,7 +100,7 @@ export async function generateReact(options: GenerateOptions) {
                 }
             }
 
-            // 1. Write Report
+            // 3. Write Report
             const reportPath = path.join(targetDir, 'extraction-report.json');
             const report = candidates.map((c: any) => ({
                 name: c.name,
@@ -111,7 +114,7 @@ export async function generateReact(options: GenerateOptions) {
             await fs.writeJson(reportPath, report, { spaces: 2 });
             console.log(`Extraction analysis written to: ${reportPath}`);
 
-            // 2. Generate Component Files
+            // 4. Generate Component Files
             const componentsDir = path.join(targetDir, 'components');
             // 清空旧组件，确保每次生成是全量覆盖而非增量
             await fs.emptyDir(componentsDir);
@@ -129,9 +132,8 @@ export async function generateReact(options: GenerateOptions) {
             }
             console.log(`Generated ${candidates.length} component files in ${componentsDir}`);
 
-            // 3. Generate Composite Page
-            // This transforms the `ast` in-place by replacing instances with component nodes
-            const compositeAst = extractor.getCompositeAST(candidates);
+            // 5. Now replace AST with deduplicated component names
+            const compositeAst = extractor.replaceAndGetCompositeAST(candidates);
             const compositeCode = generator.generate(compositeAst, { componentName: 'Page' });
 
             const pagePath = path.join(targetDir, 'Page.tsx');
