@@ -19,15 +19,17 @@
   "pnpm": {
     "patchedDependencies": {
       "react-live@4.1.8": "patches/react-live@4.1.8.patch"
+    },
+    "overrides": {
+      "@types/react": "^19.0.0",
+      "@types/react-dom": "^19.0.0",
+      "react": "^19.0.0",
+      "react-dom": "^19.0.0"
     }
   },
   "devDependencies": {
     "@types/node": "^20.11.24",
     "@types/parse5": "6.0.1",
     "esbuild": "^0.27.2"
-  },
-  "dependencies": {
-    "@mcpc-tech/acp-ai-provider": "^0.1.43",
-    "ai": "^5.0.0"
   }
 }
