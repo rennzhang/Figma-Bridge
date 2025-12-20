@@ -144,17 +144,19 @@ export function VerificationWorkbench({
   }, [hasOptimized]);
 
   const refreshData = useCallback(() => {
-    // ... existing refresh logic ...
     const ts = Date.now();
     console.log("[VerificationWorkbench] Refreshing data...", ts);
 
-    // 1. Load HTML Baseline
-    fetch(`http://localhost:7788/output/index.html?t=${ts}`)
-      .then((res) => res.text())
+    // 1. Load HTML Baseline (使用相对路径，通过 Vite 代理)
+    fetch(`/output/index.html?t=${ts}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
       .then((html) => {
         let injectedHtml = html.replace(
           "<head>",
-          '<head><base href="http://localhost:7788/output/" />'
+          '<head><base href="/output/" />'
         );
         injectedHtml = injectedHtml.replace(
           /window\.addEventListener\('DOMContentLoaded'[\s\S]*?fit\(\)[\s\S]*?\}\);/gi,
@@ -163,13 +165,16 @@ export function VerificationWorkbench({
         setHtmlContent(injectedHtml);
         console.log("[VerificationWorkbench] HTML loaded");
       })
-      .catch((e) => console.error("Failed to load index.html", e));
+      .catch((e) => console.warn("[VerificationWorkbench] Failed to load index.html (可能尚未导出)", e.message));
 
-    // 2. Load CSS
-    fetch(`http://localhost:7788/output/styles.css?t=${ts}`)
-      .then((res) => res.text())
+    // 2. Load CSS (使用相对路径，通过 Vite 代理)
+    fetch(`/output/styles.css?t=${ts}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
       .then((css) => setCssContent(css))
-      .catch((e) => console.error("Failed to load styles.css", e));
+      .catch((e) => console.warn("[VerificationWorkbench] Failed to load styles.css (可能尚未导出)", e.message));
 
     // 3. Load React Page (Generated)
     fetch(`${apiPrefix}/src/generated/Page.tsx?t=${ts}`)
@@ -236,19 +241,19 @@ export function VerificationWorkbench({
         setOptimizedComponents([]);
       });
 
-    // 7. Check and Load Figma Render PNG (if exists)
-    const pngUrl = `http://localhost:7788/output/figma-render.png?t=${ts}`;
-    fetch(pngUrl, { method: "HEAD" })
+    // 7. Check and Load Figma Render PNG (使用相对路径，通过 Vite 代理)
+    const pngPath = `/output/figma-render.png?t=${ts}`;
+    fetch(pngPath, { method: "HEAD" })
       .then((res) => {
         if (res.ok) {
-          setFigmaRenderUrl(pngUrl);
+          setFigmaRenderUrl(pngPath);
           console.log("[VerificationWorkbench] figma-render.png available");
         } else {
           setFigmaRenderUrl("");
         }
       })
       .catch((e) => {
-        console.error("Failed to check figma-render.png", e);
+        console.warn("[VerificationWorkbench] figma-render.png not available (可能尚未导出)", e.message);
         setFigmaRenderUrl("");
       });
   }, [apiPrefix]);
@@ -268,9 +273,9 @@ export function VerificationWorkbench({
     });
   }, [leftViewMode, figmaRenderUrl]);
 
-  // SSE Auto Refresh - 监听服务器的 composition 事件
+  // SSE Auto Refresh - 监听服务器的 composition 事件 (使用相对路径，通过 Vite 代理)
   useEffect(() => {
-    const evtSource = new EventSource("http://localhost:7788/events");
+    const evtSource = new EventSource("/events");
 
     // 监听命名事件 'composition' - 服务器发送的是 event: composition
     evtSource.addEventListener("composition", (event) => {
@@ -290,7 +295,7 @@ export function VerificationWorkbench({
     };
 
     evtSource.onerror = (e) => {
-      console.error("[VerificationWorkbench] SSE error", e);
+      console.warn("[VerificationWorkbench] SSE connection error (服务可能未启动)", e);
     };
 
     return () => {

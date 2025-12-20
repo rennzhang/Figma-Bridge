@@ -45,12 +45,16 @@ function ensurePreviewStyles() {
     head.appendChild(script);
   }
 
-  // 输出目录的样式文件
+  // 输出目录的样式文件 (添加容错处理，文件可能不存在)
   if (!head.querySelector("link[data-bridge-preview-style]")) {
     const link = document.createElement("link");
     link.dataset.bridgePreviewStyle = "true";
     link.rel = "stylesheet";
     link.href = "/output/styles.css";
+    link.onerror = () => {
+      // 静默处理：文件可能尚未导出，这是正常情况
+      console.debug("[ReactCodePreview] /output/styles.css not available yet");
+    };
     head.appendChild(link);
   }
 }
