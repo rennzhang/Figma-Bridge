@@ -161,6 +161,7 @@ node index.js
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/react-code/src/generated'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'output/react-code/src/optimized'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'archives'), { recursive: true });
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'archives/.gitkeep'), '');
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/images'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/svgs'), { recursive: true });
   fs.mkdirSync(path.join(OUTPUT_DIR, 'temp/preview'), { recursive: true });
@@ -173,9 +174,17 @@ node index.js
   }
   execSync(`cd "${DIST_DIR}" && zip -r figma2code-dist.zip figma2code`, { stdio: 'inherit' });
 
+  // 9. 解压覆盖 (确保 dist 目录内容与 zip 一致)
+  console.log('\n🔄 自动解压覆盖...');
+  if (fs.existsSync(OUTPUT_DIR)) {
+    fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
+  }
+  execSync(`cd "${DIST_DIR}" && unzip -o figma2code-dist.zip`, { stdio: 'inherit' });
+
   console.log('\n✅ 打包完成!');
   console.log(`   输出: ${zipPath}`);
   console.log(`   大小: ${(fs.statSync(zipPath).size / 1024 / 1024).toFixed(2)} MB`);
+  console.log(`   解压目录: ${OUTPUT_DIR}`);
 }
 
 main().catch((err) => {

@@ -19,6 +19,7 @@ interface PreviewContextType {
   setSelectedLayerId: (id: string | null) => void;
   updateState: (newState: Partial<PreviewState>) => void;
   refresh: () => void;
+  refreshTrigger: number;
   archiveRefreshTrigger: number;
   triggerArchiveRefresh: () => void;
   archiveDialogOpen: boolean;
@@ -43,6 +44,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [archiveRefreshTrigger, setArchiveRefreshTrigger] = useState(0);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const triggerArchiveRefresh = React.useCallback(() => {
     setArchiveRefreshTrigger((prev) => prev + 1);
@@ -106,6 +108,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = React.useCallback(() => {
     console.log("[PreviewContext] Manual refresh triggered");
+    setRefreshTrigger((prev) => prev + 1);
     connect();
   }, [connect]);
 
@@ -130,6 +133,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
         setSelectedLayerId,
         updateState,
         refresh,
+        refreshTrigger,
         archiveRefreshTrigger,
         triggerArchiveRefresh,
         archiveDialogOpen,

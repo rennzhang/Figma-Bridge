@@ -83,7 +83,8 @@ export function VerificationWorkbench({
     archiveDialogOpen, 
     setArchiveDialogOpen,
     triggerArchiveRefresh,
-    refresh
+    refresh,
+    refreshTrigger
   } = usePreview();
 
   type ViewMode = "figma" | "baseline" | "generated" | "optimized";
@@ -300,7 +301,7 @@ export function VerificationWorkbench({
 
   useEffect(() => {
     refreshDataRef.current();
-  }, []); // Only on mount
+  }, [refreshTrigger]); // Refresh when trigger updates
 
   // Debug: Monitor baselineMode and figmaRenderUrl changes
   useEffect(() => {

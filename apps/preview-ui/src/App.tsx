@@ -294,6 +294,7 @@ export default function App() {
               <Route path="/react-compare" element={<AppContent />} />
               <Route path="/settings" element={<AppContent />} />
               <Route path="/fullscreen" element={<AppContent />} />
+              <Route path="*" element={<Navigate to="/react-compare" replace />} />
             </Routes>
           </Router>
         </TooltipProvider>
