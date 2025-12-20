@@ -1250,16 +1250,6 @@ app.use('/output', express.static(OUTPUT_DIR));
 // Serve React UI
 app.use('/', express.static(REACT_UI_DIST, { extensions: ['html'] }));
 
-// ... (existing routes omitted for brevity in replacement chunk)
-
-app.listen(PORT, () => {
-  logger.info(`Server started on port ${PORT}`);
-});
-
-// Background tasks
-warmupChineseFontsMapping().catch(err => {
-  logger.error('Font warmup failed', err);
-});
 app.get('*', (req, res, next) => {
   const p = String(req.path || '').toLowerCase();
   if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures') || p.startsWith('/output')) {
@@ -1373,16 +1363,32 @@ async function startReactPreviewServer(): Promise<{ port: number } | { error: st
     return { error: reactPreviewError };
   }
 
-  // Check if node_modules exists, if not install dependencies
+  // Check if dependencies are properly installed
+  // Check for vite binary existence as a marker of complete installation
   const nodeModulesPath = path.join(projectDir, 'node_modules');
-  if (!fs.existsSync(nodeModulesPath)) {
-    logger.info('[react-preview] Installing dependencies...');
+  const viteBinPath = path.join(nodeModulesPath, '.bin', 'vite');
+  const viteDistPath = path.join(nodeModulesPath, 'vite', 'dist', 'node', 'cli.js');
+  
+  const needsInstall = !fs.existsSync(nodeModulesPath) || 
+                       (!fs.existsSync(viteBinPath) && !fs.existsSync(viteDistPath));
+  
+  if (needsInstall) {
+    logger.info('[react-preview] Dependencies missing or incomplete, installing...');
     try {
+      // 先清理可能损坏的 node_modules
+      if (fs.existsSync(nodeModulesPath)) {
+        logger.info('[react-preview] Removing corrupted node_modules...');
+        fs.rmSync(nodeModulesPath, { recursive: true, force: true });
+      }
+      
       await new Promise<void>((resolve, reject) => {
-        exec('npm install', { cwd: projectDir }, (error, stdout, stderr) => {
+        // 优先使用 pnpm，其次 npm
+        const installCmd = 'pnpm install || npm install';
+        exec(installCmd, { cwd: projectDir, timeout: 120000 }, (error, stdout, stderr) => {
           if (error) {
             reject(new Error(`Failed to install dependencies: ${stderr || error.message}`));
           } else {
+            logger.info('[react-preview] Dependencies installed successfully');
             resolve();
           }
         });
@@ -1597,3 +1603,11 @@ app.post('/api/export/optimized', async (req, res) => {
   }
 });
 
+// Start server (non-blocking font warmup)
+app.listen(PORT, () => {
+  logger.info(`Server started on port ${PORT}`);
+});
+
+warmupChineseFontsMapping().catch(err => {
+  logger.error('Font warmup failed', err);
+});

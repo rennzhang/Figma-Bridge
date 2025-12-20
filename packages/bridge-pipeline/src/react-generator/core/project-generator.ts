@@ -2,12 +2,50 @@ import fs from 'fs-extra';
 import path from 'path';
 import { GenerateOptions } from '../index';
 
-// 查找 monorepo 根目录
+// Bundle 模式标记文件
+const BUNDLE_MARKER = '.bundle-root';
+// 开发模式标记
+const DEV_MARKERS = ['pnpm-workspace.yaml', '.git'];
+
+/**
+ * 检测是否为 bundle 模式
+ */
+function isBundleMode(): boolean {
+    let dir = __dirname;
+    for (let i = 0; i < 10; i++) {
+        if (fs.existsSync(path.join(dir, BUNDLE_MARKER))) {
+            return true;
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+    }
+    return false;
+}
+
+/**
+ * 查找 bundle 模式的根目录
+ */
+function findBundleRoot(): string {
+    let dir = __dirname;
+    for (let i = 0; i < 10; i++) {
+        if (fs.existsSync(path.join(dir, BUNDLE_MARKER))) {
+            return dir;
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
+    }
+    return __dirname;
+}
+
+/**
+ * 查找开发模式的 workspace 根目录
+ */
 function findWorkspaceRoot(startDir: string): string {
-    const markers = ['pnpm-workspace.yaml', '.git'];
     let dir = startDir;
     while (true) {
-        for (const marker of markers) {
+        for (const marker of DEV_MARKERS) {
             if (fs.existsSync(path.join(dir, marker))) {
                 return dir;
             }
@@ -20,9 +58,12 @@ function findWorkspaceRoot(startDir: string): string {
     }
 }
 
+// 根据运行模式确定根目录
+const bundleMode = isBundleMode();
+const workspaceRoot = bundleMode ? findBundleRoot() : findWorkspaceRoot(__dirname);
+
 export class ProjectGenerator {
     private getTemplatePath(): string {
-        const workspaceRoot = findWorkspaceRoot(__dirname);
         return path.join(workspaceRoot, 'templates/react-code');
     }
 

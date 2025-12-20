@@ -9,8 +9,8 @@
     "dev:ui": "pnpm --filter preview-ui dev:open",
     "dev:stack": "pnpm --parallel --filter bridge-server --filter preview-ui dev",
     "dev:react": "pnpm --dir output/react-code dev",
-    "build": "pnpm -r build",
-    "build:react": "pnpm --dir output/react-code build",
+    "build": "pnpm exec ts-node --project scripts/tsconfig.json scripts/pack-dist.ts",
+    "build:workspace": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "start": "pnpm --filter bridge-server start",
@@ -20,5 +20,10 @@
     "patchedDependencies": {
       "react-live@4.1.8": "patches/react-live@4.1.8.patch"
     }
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.24",
+    "@types/parse5": "6.0.1",
+    "esbuild": "^0.27.2"
   }
 }
