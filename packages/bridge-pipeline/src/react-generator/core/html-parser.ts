@@ -1,4 +1,4 @@
-import type * as parse5 from 'parse5';
+import * as parse5 from 'parse5';
 import { ReactAstNode } from '../types';
 
 export class HtmlParser {
@@ -7,10 +7,6 @@ export class HtmlParser {
      * @param html Raw HTML content
      */
     public async parse(html: string): Promise<ReactAstNode> {
-        // Dynamic import for ESM compatibility
-        // Bypass ts-node transpilation of dynamic import which converts it to require()
-        const parse5 = await (new Function('return import("parse5")')()) as typeof import('parse5');
-
         // Parse the full document
         const document = parse5.parse(html);
 
@@ -26,7 +22,7 @@ export class HtmlParser {
         return this.toReactAst(viewport);
     }
 
-    private findViewport(node: parse5.DefaultTreeAdapterMap['node']): parse5.DefaultTreeAdapterMap['element'] | null {
+    private findViewport(node: parse5.Node): parse5.Element | null {
         if (this.isElement(node)) {
             const classAttr = node.attrs.find(a => a.name === 'class');
             if (classAttr && classAttr.value.includes('viewport')) {
@@ -44,7 +40,7 @@ export class HtmlParser {
         return null;
     }
 
-    private findBody(node: parse5.DefaultTreeAdapterMap['node']): parse5.DefaultTreeAdapterMap['element'] | null {
+    private findBody(node: parse5.Node): parse5.Element | null {
         if (node.nodeName === 'body' && this.isElement(node)) {
             return node;
         }
@@ -58,7 +54,7 @@ export class HtmlParser {
         return null;
     }
 
-    private toReactAst(node: parse5.DefaultTreeAdapterMap['node']): ReactAstNode {
+    private toReactAst(node: parse5.Node): ReactAstNode {
         if (this.isText(node)) {
             return {
                 type: 'text',
@@ -71,7 +67,7 @@ export class HtmlParser {
         if (this.isComment(node)) {
             return {
                 type: 'comment',
-                value: node.data,
+                value: (node as any).data, // v6 comment data
                 props: {},
                 children: []
             }
@@ -83,7 +79,7 @@ export class HtmlParser {
                 props[attr.name] = attr.value;
             });
 
-            const children = node.childNodes
+            const children = (node as parse5.ParentNode).childNodes
                 .map(child => this.toReactAst(child))
                 // Filter out empty text nodes that are just formatting whitespace
                 .filter(child => {
@@ -102,7 +98,22 @@ export class HtmlParser {
         }
 
         // Fallback for document/fragment nodes, just return a root container or process children
-        // But since we targeted an element initially, this catch-all handles unexpected node types
+        if (this.isParent(node)) {
+          const children = node.childNodes
+              .map(child => this.toReactAst(child))
+              .filter(child => child.type !== 'root' || child.children.length > 0);
+          
+          if (children.length === 1 && children[0].type === 'element') {
+            return children[0];
+          }
+
+          return {
+              type: 'root',
+              props: {},
+              children
+          };
+        }
+
         return {
             type: 'root',
             props: {},
@@ -111,19 +122,19 @@ export class HtmlParser {
     }
 
     // Type Guards
-    private isElement(node: any): node is parse5.DefaultTreeAdapterMap['element'] {
-        return node.attrs !== undefined && node.tagName !== undefined;
+    private isElement(node: any): node is parse5.Element {
+        return node && node.attrs !== undefined && node.tagName !== undefined;
     }
 
-    private isText(node: any): node is parse5.DefaultTreeAdapterMap['textNode'] {
-        return node.nodeName === '#text';
+    private isText(node: any): node is parse5.TextNode {
+        return node && node.nodeName === '#text' && node.value !== undefined;
     }
 
-    private isComment(node: any): node is parse5.DefaultTreeAdapterMap['commentNode'] {
-        return node.nodeName === '#comment';
+    private isComment(node: any): node is parse5.CommentNode {
+        return node && node.nodeName === '#comment';
     }
 
-    private isParent(node: any): node is parse5.DefaultTreeAdapterMap['parentNode'] {
-        return Array.isArray(node.childNodes);
+    private isParent(node: any): node is parse5.ParentNode {
+        return node && Array.isArray(node.childNodes);
     }
 }

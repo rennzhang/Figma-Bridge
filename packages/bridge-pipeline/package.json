@@ -46,12 +46,13 @@
     "css-to-tailwindcss": "^1.0.5",
     "fs-extra": "^11.3.2",
     "jsdom": "^27.3.0",
-    "parse5": "^8.0.0",
+    "parse5": "^6.0.1",
     "style-to-object": "^1.0.14"
   },
   "devDependencies": {
     "@types/cheerio": "^0.22.35",
     "@types/diff": "^8.0.0",
+    "@types/parse5": "6.0.1",
     "@types/react": "^18.2.73",
     "@types/react-dom": "^18.2.23",
     "diff": "^8.0.2",
