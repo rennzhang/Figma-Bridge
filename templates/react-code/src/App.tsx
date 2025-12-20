@@ -22,7 +22,7 @@ function App() {
 
       {/* Page 组件容器 - 固定尺寸，模拟设备显示效果 */}
       <div
-        className="app-content-wrapper bg-white shadow-lg overflow-hidden shrink-0"
+        className="app-content-wrapper bg-white shadow-lg overflow-hidden shrink-0 relative"
         style={{
           width: `${viewportSize.width}px`,
           height: `${viewportSize.height}px`,
