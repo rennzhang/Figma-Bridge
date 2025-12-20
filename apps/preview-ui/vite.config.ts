@@ -2,12 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-// code-inspector-plugin 与 React 19 不兼容，暂时禁用
-// import { codeInspectorPlugin } from 'code-inspector-plugin';
+import { codeInspectorPlugin } from 'code-inspector-plugin';
 
 export default defineConfig({
   plugins: [
-    // codeInspectorPlugin({ bundler: 'vite' }), // Disabled: React 19 compatibility issue
+    codeInspectorPlugin({ bundler: 'vite' }), 
     react(),
   ],
   resolve: {

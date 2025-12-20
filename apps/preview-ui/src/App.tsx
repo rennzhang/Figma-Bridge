@@ -24,6 +24,7 @@ import { ProjectSelector } from "@/components/features/ProjectSelector";
 import { Archive } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArchiveDialog } from "@/components/features/ArchiveDialog";
+import { GlobalTaskBlocker } from "@/components/features/GlobalTaskBlocker";
 
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 
@@ -275,6 +276,7 @@ function AppContent() {
           triggerArchiveRefresh();
         }}
       />
+      <GlobalTaskBlocker />
     </>
   );
 }

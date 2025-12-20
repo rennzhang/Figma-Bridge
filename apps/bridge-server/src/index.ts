@@ -127,7 +127,36 @@ class PreviewManager {
     });
   }
 }
+// 全局任务状态
+let currentTask: { 
+  type: string; 
+  status: 'running' | 'idle'; 
+  startTime?: number;
+  message?: string;
+} = { type: 'none', status: 'idle' };
+
 const previewManager = new PreviewManager();
+
+app.get('/api/task/status', (_req, res) => {
+  res.json(currentTask);
+});
+
+app.post('/api/task/start', (req, res) => {
+  currentTask = { 
+    type: req.body.type || 'optimization', 
+    status: 'running', 
+    startTime: Date.now(),
+    message: req.body.message
+  };
+  sseSend('task-status', currentTask);
+  res.json({ success: true });
+});
+
+app.post('/api/task/stop', (req, res) => {
+  currentTask = { type: 'none', status: 'idle' };
+  sseSend('task-status', currentTask);
+  res.json({ success: true });
+});
 
 import { acpRouter } from './acp';
 app.use('/api/acp', acpRouter);

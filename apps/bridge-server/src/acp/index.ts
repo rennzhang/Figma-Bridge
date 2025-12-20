@@ -88,7 +88,6 @@ acpRouter.post('/chat', async (req, res) => {
         permissionMode: 'bypassPermissions',
         allowDangerouslySkipPermissions: true,
         settingSources: ['user', 'project', 'local'],
-        disallowedTools: ['Skill'], // 禁用有问题的 Skill 工具
       }
     });
 
@@ -97,8 +96,7 @@ acpRouter.post('/chat', async (req, res) => {
 
     res.on('close', () => {
       isAborted = true;
-      session.abortController.abort();
-      console.log("[ACP-Official] Client disconnected, aborting stream");
+      console.log("[ACP-Official] Client disconnected, stopping log stream but process continues");
     });
 
     // Stream loop

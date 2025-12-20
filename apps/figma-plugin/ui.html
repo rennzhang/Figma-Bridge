@@ -1,46 +1,64 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Figma Bridge</title>
+    <title>km-figma2code</title>
     <style>
       :root {
-        --bg: #0a0a0f;
-        --bg-card: #141419;
-        --bg-hover: #1a1a22;
-        --fg: #ffffff;
-        --fg-muted: #8b8b9a;
+        /* Light Theme - Clean Glass */
+        --bg: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-hover: #f1f5f9;
+        --fg: #0f172a;
+        --fg-muted: #64748b;
         --primary: #6366f1;
-        --primary-glow: rgba(99, 102, 241, 0.3);
-        --success: #22c55e;
-        --success-glow: rgba(34, 197, 94, 0.2);
+        --primary-glow: rgba(99, 102, 241, 0.2);
+        --success: #10b981;
+        --success-glow: rgba(16, 185, 129, 0.15);
         --error: #ef4444;
-        --border: #2a2a35;
-        --gradient-1: linear-gradient(135deg, #6366f1, #8b5cf6, #a855f7);
-        --gradient-2: linear-gradient(135deg, #22c55e, #10b981);
+        --border: #e2e8f0;
+        --gradient-1: linear-gradient(135deg, #6366f1, #4f46e5);
+        --radius: 10px;
+        --glass-bg: rgba(255, 255, 255, 0.7);
+        --glass-border: rgba(255, 255, 255, 0.4);
       }
 
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
+      [data-theme='dark'] {
+        /* Dark Theme - Matrix Cyber */
+        --bg: #030305;
+        --bg-card: #0a0a0f;
+        --bg-hover: #12121a;
+        --fg: #e2e8f0;
+        --fg-muted: #94a3b8;
+        --primary: #818cf8;
+        --primary-glow: rgba(99, 102, 241, 0.4);
+        --success: #34d399;
+        --success-glow: rgba(52, 211, 153, 0.3);
+        --error: #fb7185;
+        --border: #1e1e2e;
+        --glass-bg: rgba(10, 10, 15, 0.8);
+        --glass-border: rgba(255, 255, 255, 0.05);
       }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
 
       body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        font-family: 'Inter', -apple-system, system-ui, sans-serif;
         background: var(--bg);
         color: var(--fg);
         font-size: 13px;
-        line-height: 1.5;
-        min-height: 100vh;
+        line-height: 1.6;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        overflow-x: hidden;
       }
 
       .plugin-container {
-        padding: 16px;
+        padding: 24px 18px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 20px;
+        min-height: 100vh;
       }
 
       /* Header */
@@ -53,123 +71,229 @@
       .logo {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
       }
 
       .logo-icon {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         background: var(--gradient-1);
-        border-radius: 8px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-weight: 700;
-        font-size: 14px;
-        box-shadow: 0 4px 12px var(--primary-glow);
+        font-weight: 900;
+        color: #fff;
+        font-size: 16px;
+        box-shadow: 0 0 20px var(--primary-glow);
+        position: relative;
+        overflow: hidden;
       }
+
+      .logo-icon::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(45deg, transparent, rgba(255,255,255,0.2), transparent);
+        transform: translateX(-100%);
+        animation: shine 3s infinite;
+      }
+
+      @keyframes shine { 100% { transform: translateX(100%); } }
 
       .logo-text {
         font-size: 16px;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: -0.02em;
+        text-transform: lowercase;
       }
 
       .logo-text span {
-        background: var(--gradient-1);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+        color: var(--primary);
+        opacity: 0.8;
       }
 
-      /* Status Card */
-      .status-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 14px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .status-left {
+      .header-actions {
         display: flex;
         align-items: center;
         gap: 10px;
       }
 
+      /* Theme Toggle */
+      .theme-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: var(--fg-muted);
+        transition: all 0.2s;
+        border: 1px solid var(--border);
+        background: var(--bg-card);
+      }
+
+      .theme-btn:hover {
+        background: var(--bg-hover);
+        color: var(--primary);
+        border-color: var(--primary);
+      }
+
+      /* Status Indicator */
+      .status-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
       .status-dot {
-        width: 8px;
-        height: 8px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         background: var(--fg-muted);
-        transition: all 0.3s ease;
+        position: relative;
       }
 
       .status-dot.connected {
         background: var(--success);
-        box-shadow: 0 0 8px var(--success-glow), 0 0 16px var(--success-glow);
-        animation: pulse 2s infinite;
+        box-shadow: 0 0 10px var(--success);
       }
 
-      .status-dot.offline {
-        background: var(--error);
+      .status-dot.connected::after {
+        content: '';
+        position: absolute;
+        inset: -4px;
+        border: 1px solid var(--success);
+        border-radius: 50%;
+        opacity: 0;
+        animation: sonar 2s infinite;
       }
 
-      @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.6; }
+      @keyframes sonar {
+        0% { transform: scale(0.5); opacity: 0; }
+        50% { opacity: 0.5; }
+        100% { transform: scale(1.5); opacity: 0; }
       }
 
-      .status-label {
-        color: var(--fg-muted);
-        font-size: 12px;
+      /* Actions */
+      .action-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
       }
 
-      .status-value {
-        font-weight: 500;
+      .btn {
+        position: relative;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border: none;
+        border-radius: var(--radius);
+        font-family: inherit;
         font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        overflow: hidden;
       }
 
-      .status-value.connected {
-        color: var(--success);
+      .btn-glow {
+        background: var(--gradient-1);
+        color: #fff;
+        box-shadow: 0 4px 15px var(--primary-glow);
       }
 
-      .status-value.offline {
-        color: var(--error);
+      .btn-glow:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px var(--primary-glow);
       }
 
-      /* Progress Stepper */
+      .btn-glow:disabled {
+        opacity: 0.7;
+        cursor: wait;
+      }
+
+      .btn-outline {
+        background: var(--bg-card);
+        color: var(--fg);
+        border: 1px solid var(--border);
+      }
+
+      .btn-outline:hover {
+        background: var(--bg-hover);
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      .btn-icon { width: 16px; height: 16px; }
+
+      /* Warning Banner */
+      .warning-banner {
+        background: rgba(251, 113, 133, 0.1);
+        border: 1px dashed var(--error);
+        border-radius: 8px;
+        padding: 10px 14px;
+        display: none;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 4px;
+      }
+
+      .warning-banner svg { color: var(--error); flex-shrink: 0; margin-top: 2px; }
+      .warning-text { font-size: 11px; color: var(--error); font-weight: 500; line-height: 1.4; }
+
+      /* Execution Context */
+      .execution-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 20px;
+        display: none;
+        flex-direction: column;
+        gap: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        position: relative;
+        z-index: 100;
+      }
+
       .stepper {
         display: flex;
         justify-content: space-between;
-        margin: 0 8px;
         position: relative;
-        z-index: 1;
+        padding: 0 5%;
       }
-      
+
       .stepper::before {
         content: '';
         position: absolute;
         top: 10px;
-        left: 0;
-        right: 0;
-        height: 2px;
+        left: 30px;
+        right: 30px;
+        height: 1px;
         background: var(--border);
-        z-index: -1;
+        opacity: 0.5;
       }
 
       .step {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 6px;
-        background: var(--bg);
-        padding: 0 4px;
+        gap: 8px;
+        position: relative;
+        z-index: 1;
       }
 
-      .step-circle {
+      .step-dot {
         width: 20px;
         height: 20px;
         border-radius: 50%;
@@ -178,310 +302,185 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 10px;
-        font-weight: bold;
+        font-size: 9px;
+        font-weight: 800;
         color: var(--fg-muted);
-        transition: all 0.3s ease;
+        transition: all 0.4s;
       }
 
-      .step.active .step-circle {
+      .step.active .step-dot {
         border-color: var(--primary);
         color: var(--primary);
-        box-shadow: 0 0 0 4px var(--bg);
+        box-shadow: 0 0 15px var(--primary-glow);
+        transform: scale(1.1);
       }
 
-      .step.completed .step-circle {
-        background: var(--primary);
-        border-color: var(--primary);
-        color: white;
-      }
+      .step.completed .step-dot { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-      .step-label {
-        font-size: 10px;
-        color: var(--fg-muted);
-        font-weight: 500;
-      }
+      .step-label { font-size: 9px; font-weight: 700; letter-spacing: 0.05em; color: var(--fg-muted); text-transform: uppercase; }
+      .step.active .step-label { color: var(--primary); }
 
-      .step.active .step-label {
-        color: var(--fg);
-      }
-
-      /* Logs Panel */
-      .logs-panel {
-        background: #0a0a0f;
-        border-radius: 8px;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        border: 1px solid var(--border);
-        margin-top: 10px;
-      }
-      
-      .logs-header {
-        padding: 8px 12px;
-        background: var(--bg-hover);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        cursor: pointer;
-        user-select: none;
-      }
-
-      .logs-title {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--fg-muted);
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .logs-toggle {
-        font-size: 10px;
-        color: var(--primary);
-      }
-
-      .logs-content {
-        height: 120px;
-        overflow-y: auto;
-        padding: 8px;
-        font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
-        font-size: 10px;
-        color: #4ade80;
-        white-space: pre-wrap; /* Keeps newlines from data */
-        word-wrap: break-word; /* Legacy support */
-        overflow-wrap: break-word; /* Standard */
-        display: none;
+      .terminal {
         background: #000;
-      }
-
-      .logs-content.open {
-        display: block;
-      }
-
-      .log-entry {
-        margin-bottom: 2px;
-        line-height: 1.4;
-      }
-
-      .log-entry.normal {
-        display: inline-block;
-      }
-      
-      .log-entry.error { color: #f87171; display: block; }
-      .log-entry.info { color: #60a5fa; display: block; }
-      .log-entry.success { color: #4ade80; display: block; }
-
-      /* Action Buttons */
-      .action-group {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .btn {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 14px 20px;
-        border: none;
         border-radius: 10px;
-        font-family: inherit;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        overflow: hidden;
+        padding: 12px;
+        height: 140px;
+        overflow-y: auto;
+        font-family: 'SF Mono', 'Fira Code', monospace;
+        font-size: 10px;
+        border: 1px solid var(--glass-border);
+        position: relative;
       }
 
-      .btn-primary {
-        background: var(--gradient-1);
-        color: var(--fg);
-        box-shadow: 0 4px 16px var(--primary-glow);
-      }
-
-      .btn-primary:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 24px var(--primary-glow);
-      }
-
-      .btn-primary:active {
-        transform: translateY(0);
-      }
-
-      .btn-primary::before {
+      .terminal::after {
         content: '';
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+        background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.1) 50%);
+        background-size: 100% 2px;
         pointer-events: none;
       }
 
-      .btn-secondary {
-        background: var(--bg-card);
-        color: var(--fg);
-        border: 1px solid var(--border);
+      .log-line { margin-bottom: 4px; line-height: 1.4; color: #7cfc00; opacity: 0.85; }
+      .log-line.error { color: #ff5f56; }
+      .log-line.info { color: #00befa; }
+      .log-line.success { color: #32d74b; }
+
+      /* Features - Light Mode */
+      .feature-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        opacity: 0.7;
       }
 
-      .btn-secondary:hover {
+      .feature-box {
+        padding: 12px;
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        transition: all 0.3s;
+      }
+
+      .feature-box:hover {
+        opacity: 1;
         background: var(--bg-hover);
         border-color: var(--primary);
       }
 
-      .btn-icon {
-        width: 18px;
-        height: 18px;
-        opacity: 0.9;
-      }
+      .feature-glyph { font-size: 16px; margin-bottom: 2px; }
+      .feature-name { font-size: 10px; font-weight: 700; color: var(--fg); }
+      .feature-desc { font-size: 9px; color: var(--fg-muted); line-height: 1.2; }
 
-      .btn:disabled {
-        opacity: 0.7;
+      /* Lock Screen Overlay */
+      .lock-screen {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.1);
+        z-index: 999;
+        display: none;
         cursor: not-allowed;
-        transform: none !important;
-      }
-
-      /* Features List */
-      .features {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-      }
-
-      .feature-item {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 10px 12px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 11px;
-        color: var(--fg-muted);
-      }
-
-      .feature-icon {
-        width: 16px;
-        height: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--primary);
-        background: var(--gradient-1);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        font-size: 12px;
       }
 
       /* Footer */
       .footer {
-        text-align: center;
-        padding-top: 8px;
-        border-top: 1px solid var(--border);
-        color: var(--fg-muted);
-        font-size: 11px;
+        margin-top: auto;
+        padding-top: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        opacity: 0.4;
       }
 
-      .footer a {
-        color: var(--primary);
-        text-decoration: none;
-      }
+      .version-tag { font-size: 9px; font-weight: 700; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; }
+      .credits { font-size: 9px; }
 
-      .footer a:hover {
-        text-decoration: underline;
-      }
+      ::-webkit-scrollbar { width: 4px; }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
     </style>
   </head>
   <body>
+    <div class="lock-screen" id="lockScreen"></div>
     <div class="plugin-container">
       <!-- Header -->
       <div class="header">
         <div class="logo">
-          <div class="logo-icon">F→</div>
-          <div class="logo-text">Figma<span>Bridge</span></div>
+          <div class="logo-icon">k</div>
+          <div class="logo-text">km-<span>figma2code</span></div>
         </div>
-      </div>
-
-      <!-- Status Card -->
-      <div class="status-card">
-        <div class="status-left">
-          <div class="status-dot" id="statusDot"></div>
-          <div>
-            <div class="status-label">服务器状态</div>
-            <div class="status-value" id="statusText">检测中...</div>
+        <div class="header-actions">
+          <div class="theme-btn" onclick="toggleTheme()" id="themeBtn">
+            <svg id="moonIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg id="sunIcon" style="display:none;" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.07" x2="5.64" y2="17.66"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          </div>
+          <div class="status-pill">
+            <div class="status-dot" id="statusDot"></div>
+            <span class="status-text" id="statusText">离线</span>
           </div>
         </div>
       </div>
 
-      <!-- Progress Stepper (Hidden by default) -->
-      <div class="stepper" id="stepper" style="display: none;">
-        <div class="step" id="step-1">
-          <div class="step-circle">1</div>
-          <div class="step-label">准备</div>
-        </div>
-        <div class="step" id="step-2">
-          <div class="step-circle">2</div>
-          <div class="step-label">分析布局</div>
-        </div>
-        <div class="step" id="step-3">
-          <div class="step-circle">3</div>
-          <div class="step-label">生成组件</div>
+      <!-- Warning -->
+      <div class="warning-banner" id="warningBanner">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div class="warning-text">
+          重构任务已启动。请<b>不要</b>切换或操作图层，预计耗时 5-10 分钟。代码将自动同步部署。
         </div>
       </div>
 
-      <!-- Action Buttons -->
-      <div class="action-group">
-        <button class="btn btn-primary" id="generateBtn">
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-          </svg>
-          一键生成代码
+      <!-- Main Actions -->
+      <div class="action-stack">
+        <button class="btn btn-glow" id="generateBtn">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          一键生成 React 源代码
         </button>
-        <button class="btn btn-secondary" onclick="window.open('http://localhost:7788/index.html')">
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          打开预览面板
+        <button class="btn btn-outline" onclick="window.open('http://localhost:7788/index.html')">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          打开实时对比预览
         </button>
       </div>
 
-      <!-- Logs Panel (Hidden by default) -->
-      <div class="logs-panel" id="logsPanel" style="display: none;">
-        <div class="logs-header" onclick="toggleLogs()">
-          <div class="logs-title">
-            <span id="processStatus">等待执行...</span>
-          </div>
-          <div class="logs-toggle" id="logsToggleText">展开详情</div>
+      <!-- Execution Context -->
+      <div class="execution-card" id="executionCard">
+        <div class="stepper">
+          <div class="step" id="step-1"><div class="step-dot">1</div><div class="step-label">Init</div></div>
+          <div class="step" id="step-2"><div class="step-dot">2</div><div class="step-label">Analysis</div></div>
+          <div class="step" id="step-3"><div class="step-dot">3</div><div class="step-label">Build</div></div>
         </div>
-        <div class="logs-content" id="logsContent"></div>
+        
+        <div class="terminal" id="terminal">
+           <div class="log-line info">> Waiting for kernel signal...</div>
+        </div>
       </div>
 
       <!-- Features -->
-      <div class="features">
-        <div class="feature-item">
-          <span class="feature-icon">⚡</span>
-          <span>实时同步</span>
+      <div class="feature-grid" id="featureGrid">
+        <div class="feature-box">
+          <div class="feature-name">🎯 智能原子引擎</div>
+          <div class="feature-desc">深度解析布局，自动转换原子组件</div>
         </div>
-        <div class="feature-item">
-          <span class="feature-icon">🎨</span>
-          <span>Tailwind CSS</span>
+        <div class="feature-box">
+          <div class="feature-name">⚡ 分布式同步</div>
+          <div class="feature-desc">资源增量传输，毫秒级响应同步</div>
         </div>
-        <div class="feature-item">
-          <span class="feature-icon">⚛️</span>
-          <span>React 组件</span>
+        <div class="feature-box">
+          <div class="feature-name">⚛️ 语义化生成</div>
+          <div class="feature-desc">排除 machine-code，代码高可读</div>
         </div>
-        <div class="feature-item">
-          <span class="feature-icon">📦</span>
-          <span>一键导出</span>
+        <div class="feature-box">
+          <div class="feature-name">🎨 原生支持</div>
+          <div class="feature-desc">Tailwind / CSS 一键切换</div>
         </div>
       </div>
 
       <!-- Footer -->
       <div class="footer">
-        Figma Bridge v1.1 • Agentic Design to Code
+        <div class="version-tag">VER 1.3.1</div>
+        <div class="credits">AI Protocol for Design-to-Code</div>
       </div>
     </div>
 
@@ -490,401 +489,257 @@
       const statusDot = document.getElementById('statusDot');
       const statusText = document.getElementById('statusText');
       const generateBtn = document.getElementById('generateBtn');
-      const stepper = document.getElementById('stepper');
-      const logsPanel = document.getElementById('logsPanel');
-      const logsContent = document.getElementById('logsContent');
-      const processStatus = document.getElementById('processStatus');
+      const executionCard = document.getElementById('executionCard');
+      const warningBanner = document.getElementById('warningBanner');
+      const lockScreen = document.getElementById('lockScreen');
+      const terminal = document.getElementById('terminal');
       
       let abortController = null;
       let isRunning = false;
+      let activeSessionId = null;
+
+      // ============ Theme logic ============
+      function toggleTheme() {
+        const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.getElementById('sunIcon').style.display = theme === 'light' ? 'none' : 'block';
+        document.getElementById('moonIcon').style.display = theme === 'light' ? 'block' : 'none';
+      }
 
       // ============ UI Helpers ============
-      function toggleLogs() {
-        logsContent.classList.toggle('open');
-        const isOpen = logsContent.classList.contains('open');
-        document.getElementById('logsToggleText').textContent = isOpen ? '收起详情' : '展开详情';
-        if(isOpen) logsContent.scrollTop = logsContent.scrollHeight;
-      }
-
       function addLog(text, type = 'normal') {
-        const div = document.createElement('div');
-        div.className = `log-entry ${type}`;
-        div.textContent = typeof text === 'object' ? JSON.stringify(text) : text;
-        logsContent.appendChild(div);
-        logsContent.scrollTop = logsContent.scrollHeight;
+        const line = document.createElement('div');
+        line.className = `log-line ${type}`;
+        line.textContent = `> ${typeof text === 'object' ? JSON.stringify(text) : text}`;
+        terminal.appendChild(line);
+        terminal.scrollTop = terminal.scrollHeight;
       }
 
-      function setStep(stepNum, status) {
-        const el = document.getElementById(`step-${stepNum}`);
+      function setStep(num, status) {
+        const el = document.getElementById(`step-${num}`);
         if (!el) return;
         el.className = `step ${status}`;
-        if (status === 'completed') {
-            el.querySelector('.step-circle').innerHTML = '✓';
-        } else if (status === 'active' || status === 'idle') {
-            el.querySelector('.step-circle').innerHTML = stepNum;
+        const dot = el.querySelector('.step-dot');
+        if (status === 'completed') dot.innerHTML = '●';
+        else if (status === 'active') dot.innerHTML = String(num);
+      }
+
+      function setUIState(running) {
+        isRunning = running;
+        generateBtn.disabled = running;
+        executionCard.style.display = running ? 'flex' : 'none';
+        warningBanner.style.display = running ? 'flex' : 'none';
+        lockScreen.style.display = running ? 'block' : 'none';
+        if (running) {
+          generateBtn.innerHTML = `<span>Protocol Running...</span>`;
+        } else {
+          generateBtn.innerHTML = `<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> 一键生成 React 源代码`;
         }
       }
 
       function resetUI() {
-        stepper.style.display = 'none';
-        logsPanel.style.display = 'none';
-        generateBtn.disabled = false;
-        generateBtn.innerHTML = `
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-          </svg>
-          一键生成代码
-        `;
-        logsContent.innerHTML = '';
-        for(let i=1; i<=3; i++) {
-            const el = document.getElementById(`step-${i}`);
-            if(el) {
-                el.className = 'step';
-                el.querySelector('.step-circle').innerHTML = i;
-            }
-        }
+        setUIState(false);
+        terminal.innerHTML = '';
+        [1,2,3].forEach(i => setStep(i, 'idle'));
       }
 
-      // ============ Agent Logic ============
-      async function runAgentStep(sessionId, prompt, stepIndex, stepName) {
-        processStatus.textContent = `Processing: ${stepName}...`;
-        setStep(stepIndex, 'active');
-        addLog(`[Step ${stepIndex}] ${stepName} started...`, 'info');
-
+      // ============ Task Management ============
+      async function startServerTask() {
         try {
-          const response = await fetch(server + "/api/acp/chat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sessionId: sessionId,
-              messages: [{ role: "user", content: prompt }],
-            }),
-            signal: abortController.signal,
+          await fetch(`${server}/api/task/start`, { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'optimization', message: 'Generating React code...' })
           });
-
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let streamEnded = false;
-
-          while (!streamEnded) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            const chunk = decoder.decode(value);
-            const lines = chunk.split("\n").filter(Boolean);
-
-            for (const line of lines) {
-              const prefix = line[0];
-              const data = line.slice(2);
-              if (prefix === "0") {
-                try {
-                  const txt = JSON.parse(data);
-                  addLog(txt);
-                } catch(e){}
-              } else if (prefix === "e") {
-                   let msg = data;
-                   try { msg = JSON.parse(data).error; } catch(e){}
-                   throw new Error(msg);
-              } else if (prefix === "d") {
-                  streamEnded = true;
-              }
-            }
-          }
-          
-          setStep(stepIndex, 'completed');
-          addLog(`[Step ${stepIndex}] Completed.`, 'success');
-        } catch (e) {
-            if (e.name === 'AbortError') return;
-            addLog(`Error: ${e.message}`, 'error');
-            setStep(stepIndex, 'error');
-            throw e;
-        }
+        } catch(e) {}
       }
 
-      // ============ Main Flow ============
+      async function stopServerTask() {
+        try {
+          await fetch(`${server}/api/task/stop`, { method: 'POST' });
+        } catch(e) {}
+      }
+
+      // ============ Agent Core ============
+      async function runStep(sessionId, prompt, idx, name) {
+        setStep(idx, 'active');
+        addLog(`Executing: ${name}`, 'info');
+
+        const response = await fetch(`${server}/api/acp/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, messages: [{ role: "user", content: prompt }] }),
+          signal: abortController?.signal,
+        });
+
+        if (!response.ok) throw new Error(`Link Error: ${response.status}`);
+        
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value);
+          chunk.split("\n").filter(Boolean).forEach(line => {
+             const type = line[0];
+             const data = line.slice(2);
+             if (type === "0") {
+               try { addLog(JSON.parse(data)); } catch(e) {}
+             } else if (type === "e") {
+               throw new Error(data);
+             }
+          });
+        }
+        setStep(idx, 'completed');
+        addLog(`${name} finished.`, 'success');
+      }
+
+      // ============ Core Lifecycle ============
       generateBtn.addEventListener('click', async () => {
         if (isRunning) return;
-        isRunning = true;
-        
-        // 1. Reset & Setup UI
-        generateBtn.disabled = true;
-        generateBtn.innerHTML = `
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 1s linear infinite;">
-            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
-          </svg>
-          生成中...
-        `;
-        if (!document.getElementById('style-spin')) {
-            const style = document.createElement('style');
-            style.id = 'style-spin';
-            style.innerHTML = `@keyframes spin { 100% { transform: rotate(360deg); } }`;
-            document.head.appendChild(style);
-        }
-        
-        stepper.style.display = 'flex';
-        logsPanel.style.display = 'flex';
-        if (!logsContent.classList.contains('open')) toggleLogs();
-        
+        setUIState(true);
+        terminal.innerHTML = '';
         abortController = new AbortController();
         
+        await startServerTask();
+        
         try {
-            // 2. Trigger Data Export (Sync)
-            addLog('[Init] Syncing Figma data to server...', 'info');
+            // Step 1: Sync Figma Data
+            addLog('Initializing system sync...', 'info');
             setStep(1, 'active');
             parent.postMessage({ pluginMessage: { type: 'generate-code' } }, '*');
-            
-            // Wait for backend (simulated)
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, 1500));
             setStep(1, 'completed');
 
-            // 3. Initialize Agent Session for Analysis Skill
-            addLog('[Init] Creating Agent Session (Analysis)...', 'info');
-            const initRes1 = await fetch(server + "/api/acp/init-session", {
+            // ========== Skill 1: Analysis (独立 Session) ==========
+            addLog('Creating Agent Session (Analysis)...', 'info');
+            const init1 = await fetch(`${server}/api/acp/init-session`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ apiKey: "" }), 
             });
-            const initData1 = await initRes1.json();
-            if (!initData1.sessionId) throw new Error(initData1.error || "Init failed");
-            const sessionId1 = initData1.sessionId;
-            addLog(`[Init] Analysis Session ID: ${sessionId1}`);
-
-            // 4. Run Analysis (Skill 1)
-            await runAgentStep(
-                sessionId1, 
-                `CRITICAL INSTRUCTIONS:
-1. First, use the list_files tool to list .claude/skills/ to confirm the directory exists.
-2. Then use the read_file tool to read the file at path: .claude/skills/figma-component-analyzer/SKILL.md
-3. After reading, execute EACH step described in that SKILL.md file using only standard tools (read_file, write_file, bash, etc.).
-4. Generate the component-blueprint.json file as the final output.
-WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
-                2, 
-                "分析布局结构"
-            );
-
+            const { sessionId: sessionId1 } = await init1.json();
+            if (!sessionId1) throw new Error("Failed to create analysis session");
+            addLog(`Analysis Session: ${sessionId1}`, 'info');
+            
+            await runStep(sessionId1, 
+              "Please execute the figma-component-analyzer skill from .claude/skills/ directory. Analyze the generated HTML and create the component-blueprint.json file.", 
+              2, "Component Analysis");
+            
             // Cleanup Session 1
-            await fetch(server + "/api/acp/cleanup-session", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ sessionId: sessionId1 }),
+            addLog('Cleaning up analysis session...', 'info');
+            await fetch(`${server}/api/acp/cleanup-session`, { 
+              method: "POST", 
+              headers: { "Content-Type": "application/json" }, 
+              body: JSON.stringify({ sessionId: sessionId1 }) 
             });
-            addLog('[Done] Analysis session cleaned up', 'info');
 
-            // 5. Initialize NEW Agent Session for Optimization Skill
-            // This ensures a fresh context without residual state from the analysis phase
-            addLog('[Init] Creating Agent Session (Optimization)...', 'info');
-            const initRes2 = await fetch(server + "/api/acp/init-session", {
+            // ========== Skill 2: Optimization (新的独立 Session) ==========
+            addLog('Creating Agent Session (Optimization)...', 'info');
+            const init2 = await fetch(`${server}/api/acp/init-session`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ apiKey: "" }), 
             });
-            const initData2 = await initRes2.json();
-            if (!initData2.sessionId) throw new Error(initData2.error || "Init failed");
-            const sessionId2 = initData2.sessionId;
-            addLog(`[Init] Optimization Session ID: ${sessionId2}`);
-
-            // 6. Run Optimization (Skill 2 - Fresh Agent)
-            await runAgentStep(
-                sessionId2,
-                `CRITICAL INSTRUCTIONS:
-1. First, use the list_files tool to list .claude/skills/ to see available skills.
-2. Then use the read_file tool to read the file at path: .claude/skills/figma-layout-optimizer/SKILL.md
-3. After reading, execute EACH step described in that SKILL.md file using only standard tools.
-4. Refactor the generated React code according to the instructions.
-WARNING: Do NOT call any tool named 'Skill'. It does not work.`,
-                3,
-                "生成组件代码"
-            );
-
-            // Done
-            processStatus.textContent = "全部完成";
-            addLog('[Done] All tasks completed successfully!', 'success');
+            const { sessionId: sessionId2 } = await init2.json();
+            if (!sessionId2) throw new Error("Failed to create optimization session");
+            addLog(`Optimization Session: ${sessionId2}`, 'info');
+            
+            await runStep(sessionId2, 
+              "Please execute the figma-layout-optimizer skill from .claude/skills/ directory. Refactor the generated React code based on the component blueprint.", 
+              3, "Layout Optimization");
             
             // Cleanup Session 2
-            await fetch(server + "/api/acp/cleanup-session", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ sessionId: sessionId2 }),
+            addLog('Cleaning up optimization session...', 'info');
+            await fetch(`${server}/api/acp/cleanup-session`, { 
+              method: "POST", 
+              headers: { "Content-Type": "application/json" }, 
+              body: JSON.stringify({ sessionId: sessionId2 }) 
             });
 
-            generateBtn.innerHTML = "✅ 生成完成";
-            setTimeout(() => {
-                isRunning = false;
-                resetUI();
-            }, 5000);
+            addLog('🎉 All tasks completed successfully!', 'success');
+            generateBtn.innerHTML = "✅ Build Complete";
+            await stopServerTask();
+            setTimeout(() => { resetUI(); }, 5000);
 
-        } catch (error) {
-            console.error(error);
-            processStatus.textContent = "发生错误";
-            addLog(`Failed: ${error.message}`, 'error');
-            generateBtn.textContent = "重试";
+        } catch (err) {
+            addLog(`CRITICAL ERROR: ${err.message}`, 'error');
+            await stopServerTask();
+            generateBtn.textContent = "Retry Protocol";
             generateBtn.disabled = false;
             isRunning = false;
         }
       });
 
-      // ============ Config & Checks ============
-      const exportConfig = {
-        mode: 'tailwind-cdn',
-        tailwind: {
-          version: 'v3',
-          preflight: false,
-          cdnUrl: 'https://cdn.tailwindcss.com'
+      // ============ Bridge Infrastructure ============
+      const exportConfig = { mode: 'tailwind-cdn', tailwind: { version: 'v3', preflight: false, cdnUrl: 'https://cdn.tailwindcss.com' } };
+      let pendingExport = null, pendingPreview = null;
+
+      async function requestExport(ids) { return new Promise(r => { pendingExport = r; parent.postMessage({ pluginMessage: { type: 'export-missing-images', ids } }, '*'); }); }
+      async function requestRender() { return new Promise(r => { pendingPreview = r; parent.postMessage({ pluginMessage: { type: 'export-figma-render' } }, '*'); }); }
+
+      window.onmessage = async (e) => {
+        const msg = e.data?.pluginMessage;
+        if (!msg) return;
+
+        if (msg.type === 'generation-completed') addLog('Core data synchronized.', 'success');
+        else if (msg.type === 'export-missing-images:result') { if(pendingExport) { pendingExport({ items: msg.items || [] }); pendingExport = null; } }
+        else if (msg.type === 'export-figma-render:result') { if(pendingPreview) { pendingPreview({ base64: msg.base64 || '' }); pendingPreview = null; } }
+        else if (msg.type === 'send-composition') {
+          const { composition: comp, imageIds } = msg;
+          if (!comp) return;
+          try {
+            if (imageIds?.length > 0) {
+              const check = await fetch(`${server}/api/images/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: imageIds }) });
+              const { missing } = await check.json();
+              if (missing?.length > 0) {
+                const { items } = await requestExport(missing);
+                for (let i = 0; i < items.length; i += 20) {
+                   await fetch(`${server}/api/images/batch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.slice(i, i + 20) }) });
+                }
+              }
+            }
+            const svgItems = [];
+            const walk = (n) => { if (n.svgId && n._svgContent) svgItems.push({ id: n.svgId, data: n._svgContent }); if (n.children) n.children.forEach(walk); };
+            walk({ children: comp.children });
+            if (svgItems.length > 0) {
+              const checkS = await fetch(`${server}/api/svgs/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: svgItems.map(x => x.id) }) });
+              const { missing } = await checkS.json();
+              if (missing?.length > 0) {
+                await fetch(`${server}/api/svgs/batch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: svgItems.filter(x => missing.includes(x.id)) }) });
+              }
+            }
+            const cleanup = (n) => { delete n._svgContent; if (n.children) n.children.forEach(cleanup); };
+            cleanup({ children: comp.children });
+            const render = await requestRender();
+            await fetch(`${server}/api/composition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ composition: comp, figmaRender: render?.base64 ? {base64: render.base64} : null, exportConfig }) });
+            addLog('Real-time link established.', 'info');
+          } catch (err) { addLog(`Link failed: ${err.message}`, 'error'); }
         }
       };
 
       async function ping() {
         try {
-          const res = await fetch(server + '/health', { cache: 'no-store' });
-          if (res.ok) {
-            statusDot.className = 'status-dot connected';
-            statusText.textContent = '已连接';
-            statusText.className = 'status-value connected';
-          } else { throw new Error('bad status'); }
-        } catch (e) {
-          statusDot.className = 'status-dot offline';
-          statusText.textContent = '离线';
-          statusText.className = 'status-value offline';
-        }
-      }
-
-      // ============ Messaging ============
-      let pendingExportResolve = null;
-      let pendingPreviewResolve = null;
-
-      async function requestExportMissing(ids) {
-        return new Promise((resolve) => {
-          pendingExportResolve = resolve;
-          parent.postMessage({ pluginMessage: { type: 'export-missing-images', ids } }, '*');
-        });
-      }
-
-      async function requestFigmaRender() {
-        return new Promise((resolve) => {
-          pendingPreviewResolve = resolve;
-          parent.postMessage({ pluginMessage: { type: 'export-figma-render' } }, '*');
-        });
-      }
-
-      window.onmessage = async (event) => {
-        const msg = event.data && event.data.pluginMessage;
-        if (!msg) return;
-
-        if (msg.type === 'generation-completed') {
-            addLog('[Sync] Data synced to server.', 'success');
-        } else if (msg.type === 'send-composition') {
-          const comp = msg.composition || null;
-          const imageIds = Array.isArray(msg.imageIds) ? msg.imageIds : [];
-          
-          if (!(comp && Array.isArray(comp.children) && comp.children.length > 0)) return;
-
-          try {
-            // 1) Images
-            if (imageIds.length > 0) {
-              let missing = imageIds;
-              try {
-                const resp = await fetch(server + '/api/images/check', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ ids: imageIds })
-                });
-                if (resp.ok) {
-                    missing = (await resp.json()).missing || [];
-                }
-              } catch (e) { missing = imageIds; }
-
-              if (missing.length > 0) {
-                const exportResult = await requestExportMissing(missing);
-                const items = Array.isArray(exportResult && exportResult.items) ? exportResult.items : [];
-                function chunk(arr, size) {
-                  const out = [];
-                  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-                  return out;
-                }
-                for (const batch of chunk(items, 50)) {
-                  if (batch.length === 0) continue;
-                  await fetch(server + '/api/images/batch', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ items: batch })
-                  });
-                }
-              }
-            }
-            // 2) SVG
-            try {
-              const svgItems = [];
-              (function walk(n) {
-                if (!n || n.visible === false) return;
-                if (n._svgContent && n.svgId) {
-                  svgItems.push({ id: n.svgId, data: n._svgContent });
-                }
-                if (Array.isArray(n.children)) n.children.forEach(walk);
-              })({ children: comp.children });
-              
-              const svgIds = [...new Set(svgItems.map(x => x.id))];
-              if (svgIds.length > 0) {
-                let missingSvgIds = svgIds;
-                try {
-                    const checkResp = await fetch(server + '/api/svgs/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: svgIds }) });
-                    if (checkResp.ok) missingSvgIds = (await checkResp.json()).missing || [];
-                } catch(e){}
-                
-                if (missingSvgIds.length > 0) {
-                  const toUpload = svgItems.filter(x => missingSvgIds.includes(x.id));
-                  if (toUpload.length > 0) {
-                    await fetch(server + '/api/svgs/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: toUpload }) });
-                  }
-                }
-              }
-              const cleanupSvgContent = (n) => {
-                if (!n || typeof n !== 'object') return;
-                delete n._svgContent;
-                delete n.svgContent;
-                if (Array.isArray(n.children)) n.children.forEach(cleanupSvgContent);
-              };
-              cleanupSvgContent({ children: comp.children });
-            } catch (e) { }
-
-            // Get Figma render
-            let figmaRender = null;
-            try {
-              const prev = await requestFigmaRender();
-              const base64 = (prev && prev.base64) ? prev.base64 : '';
-              if (base64.length > 0 && base64.length <= 8000000) {
-                figmaRender = { base64 };
-              }
-            } catch (e) {}
+          const r = await fetch(`${server}/health`, { cache: 'no-store' });
+          if (r.ok) { 
+            statusDot.className = 'status-dot connected'; 
+            statusText.textContent = '在线'; 
+            statusText.className = 'status-text connected'; 
             
-            await fetch(server + '/api/composition', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                composition: comp,
-                figmaRender: figmaRender,
-                exportConfig: exportConfig
-              })
-            });
-          } catch (e) {
-            console.warn('[UI] Failed to send composition', e);
+            // 如果是在线状态，顺便检查任务状态
+            const taskR = await fetch(`${server}/api/task/status`);
+            const task = await taskR.json();
+            if (task.status === 'running' && !isRunning) {
+               addLog('Detection: Background task active. Resuming protocol watch...', 'info');
+               setUIState(true);
+            } else if (task.status === 'idle' && isRunning) {
+               // 如果服务器说闲置但本地在运行，可能需要同步（这里简单处理）
+            }
           }
-        } else if (msg.type === 'export-missing-images:result') {
-          if (typeof pendingExportResolve === 'function') {
-            pendingExportResolve({ items: Array.isArray(msg.items) ? msg.items : [] });
-            pendingExportResolve = null;
-          }
-        } else if (msg.type === 'export-figma-render:result') {
-          if (typeof pendingPreviewResolve === 'function') {
-            const base64 = (msg && typeof msg.base64 === 'string') ? msg.base64 : '';
-            pendingPreviewResolve({ base64 });
-            pendingPreviewResolve = null;
-          }
-        }
-      };
-
-      ping();
-      setInterval(ping, 3000);
+          else throw 1;
+        } catch(e) { statusDot.className = 'status-dot offline'; statusText.textContent = '离线'; statusText.className = 'status-text offline'; }
+      }
+      setInterval(ping, 5000); ping();
     </script>
   </body>
 </html>

@@ -26,6 +26,7 @@ interface PreviewContextType {
   setArchiveDialogOpen: (open: boolean) => void;
   apiKey: string;
   setApiKey: (key: string) => void;
+  isOptimizing: boolean;
 }
 
 const PreviewContext = createContext<PreviewContextType | null>(null);
@@ -48,6 +49,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [apiKey, setApiKey] = useState(() => localStorage.getItem("anthropic_api_key") || "");
+  const [isOptimizing, setIsOptimizing] = useState(false);
 
   useEffect(() => {
     localStorage.setItem("anthropic_api_key", apiKey);
@@ -73,12 +75,26 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
       es.onopen = () => {
         setConnected(true);
         setError(null);
+        // 初始化时检查一次任务状态
+        fetch('/api/task/status')
+          .then(r => r.json())
+          .then(data => setIsOptimizing(data.status === 'running'))
+          .catch(e => console.warn('Failed to fetch initial task status', e));
       };
 
       es.onerror = () => {
         setConnected(false);
         setError("Connection lost. Reconnecting...");
       };
+
+      es.addEventListener("task-status", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          setIsOptimizing(data.status === 'running');
+        } catch (err) {
+          console.error("Failed to parse task-status event", err);
+        }
+      });
 
       es.addEventListener("ready", (e) => {
         try {
@@ -147,6 +163,7 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
         setArchiveDialogOpen,
         apiKey,
         setApiKey,
+        isOptimizing,
       }}
     >
       {children}

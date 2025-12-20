@@ -26,20 +26,10 @@ interface Step {
   description: string;
 }
 
-// Skill Prompts - 与 Figma Plugin 保持完全一致
-const ANALYZER_PROMPT = `CRITICAL INSTRUCTIONS:
-1. First, use the list_files tool to list .claude/skills/ to confirm the directory exists.
-2. Then use the read_file tool to read the file at path: .claude/skills/figma-component-analyzer/SKILL.md
-3. After reading, execute EACH step described in that SKILL.md file using only standard tools (read_file, write_file, bash, etc.).
-4. Generate the component-blueprint.json file as the final output.
-WARNING: Do NOT call any tool named 'Skill'. It does not work.`;
+// Skill Prompts - 与 Figma Plugin 保持完全一致，使用 Skill 工具
+const ANALYZER_PROMPT = "Please execute the figma-component-analyzer skill from .claude/skills/ directory. Analyze the generated HTML and create the component-blueprint.json file.";
 
-const OPTIMIZER_PROMPT = `CRITICAL INSTRUCTIONS:
-1. First, use the list_files tool to list .claude/skills/ to see available skills.
-2. Then use the read_file tool to read the file at path: .claude/skills/figma-layout-optimizer/SKILL.md
-3. After reading, execute EACH step described in that SKILL.md file using only standard tools.
-4. Refactor the generated React code according to the instructions.
-WARNING: Do NOT call any tool named 'Skill'. It does not work.`;
+const OPTIMIZER_PROMPT = "Please execute the figma-layout-optimizer skill from .claude/skills/ directory. Refactor the generated React code based on the component blueprint.";
 
 export function OptimizationRunner({
   open,
