@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Page } from "./generated/Page";
 import { DeviceSwitcher } from "./components/DeviceSwitcher";
+import { IframeRenderer } from "./components/IframeRenderer";
 
 /**
  * App 容器组件
  *
  * 提供了一个灵活的容器来显示 Page 组件
  * - 支持多种设备尺寸（Desktop, Tablet, Mobile 等）
+ * - 使用 iframe 渲染，确保 vh/vw 等单位基于模拟视口
  * - 居中显示，确保在任何视口下都有良好的展示效果
  * - 背景使用中性色，便于查看设计细节
- * - 可通过设备切换器选择不同的视口尺寸
  */
 function App() {
   // 默认视口尺寸 1000x600
@@ -20,15 +21,11 @@ function App() {
       {/* 设备尺寸切换器 */}
       <DeviceSwitcher onSizeChange={setViewportSize} />
 
-      {/* Page 组件容器 - 固定尺寸，模拟设备显示效果 */}
-      <div
-        className="app-content-wrapper bg-white shadow-lg overflow-hidden shrink-0 relative"
-        style={{
-          width: `${viewportSize.width}px`,
-          height: `${viewportSize.height}px`,
-        }}
-      >
-        <Page />
+      {/* Page 组件容器 - 使用 iframe 确保视口单位正确 */}
+      <div className="app-content-wrapper bg-white shadow-lg overflow-hidden shrink-0 relative">
+        <IframeRenderer width={viewportSize.width} height={viewportSize.height}>
+          <Page />
+        </IframeRenderer>
       </div>
     </div>
   );

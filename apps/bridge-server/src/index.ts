@@ -1229,11 +1229,17 @@ app.use('/preview', express.static(PREVIEW_ASSETS_DIR));
 app.use('/fixtures', express.static(FIXTURES_ROOT));
 
 // Special route for figma-render.png in output root directory
-app.get('/output/figma-render.png', (req, res) => {
+app.all('/output/figma-render.png', (req, res) => {
   const filePath = path.join(OUTPUT_ROOT, 'figma-render.png');
+  logger.info(`[figma-render] Request received: ${req.method} ${req.url}`);
   if (fs.existsSync(filePath)) {
-    res.sendFile(filePath);
+    if (req.method === 'HEAD') {
+      res.status(200).end();
+    } else {
+      res.sendFile(filePath);
+    }
   } else {
+    logger.warn(`[figma-render] File not found at ${filePath}`);
     res.status(404).send('figma-render.png not found');
   }
 });
@@ -1243,6 +1249,17 @@ app.use('/output', express.static(OUTPUT_DIR));
 
 // Serve React UI
 app.use('/', express.static(REACT_UI_DIST, { extensions: ['html'] }));
+
+// ... (existing routes omitted for brevity in replacement chunk)
+
+app.listen(PORT, () => {
+  logger.info(`Server started on port ${PORT}`);
+});
+
+// Background tasks
+warmupChineseFontsMapping().catch(err => {
+  logger.error('Font warmup failed', err);
+});
 app.get('*', (req, res, next) => {
   const p = String(req.path || '').toLowerCase();
   if (p.startsWith('/api') || p.startsWith('/preview') || p.startsWith('/images') || p.startsWith('/svgs') || p.startsWith('/fixtures') || p.startsWith('/output')) {
@@ -1495,8 +1512,88 @@ app.post('/api/react-preview/restart', async (_req, res) => {
   }
 });
 
-warmupChineseFontsMapping().finally(() => {
-  app.listen(PORT, () => {
-    // server started
+app.post('/api/select-directory', (req, res) => {
+  const platform = process.platform;
+  
+  if (platform !== 'darwin') {
+    // 暂时仅支持 Mac
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Directory selection is currently only supported on macOS.' 
+    });
+  }
+
+  // macOS 使用 AppleScript 弹出文件夹选择器
+  const script = `osascript -e 'POSIX path of (choose folder with prompt "请选择导出目标目录")'`;
+  
+  exec(script, (error, stdout, stderr) => {
+    if (error) {
+      if (stderr.includes('User canceled')) {
+        return res.json({ success: true, canceled: true });
+      }
+      logger.error('[select-directory] Failed', error);
+      return res.status(500).json({ success: false, error: 'Failed to open directory picker' });
+    }
+    
+    const selectedPath = stdout.trim();
+    res.json({ success: true, path: selectedPath });
   });
 });
+
+app.post('/api/export/optimized', async (req, res) => {
+  try {
+    const { targetPath = 'output', folderName } = req.body;
+    
+    if (!folderName) {
+      return res.status(400).json({ success: false, error: 'Folder name is required' });
+    }
+
+    const sourceDir = path.join(REACT_OUTPUT_DIR, 'src', 'optimized');
+    if (!fs.existsSync(sourceDir)) {
+      return res.status(404).json({ success: false, error: 'Optimized source directory not found' });
+    }
+
+    // 计算绝对目标路径
+    const resolvedBase = path.isAbsolute(targetPath) ? targetPath : resolveFromWorkspace(targetPath);
+    const destinationDir = path.join(resolvedBase, folderName);
+
+    logger.info('[export-optimized] Starting export', { 
+      source: sourceDir, 
+      destination: destinationDir 
+    });
+
+    // 确保目标父目录存在
+    if (!fs.existsSync(resolvedBase)) {
+      fs.mkdirSync(resolvedBase, { recursive: true });
+    }
+
+    // 递归复制文件夹
+    // 使用 fs.cpSync (Node 16.7+)，如果 Node 版本较低则需要降级到定制的递归复制
+    if (typeof fs.cpSync === 'function') {
+      fs.cpSync(sourceDir, destinationDir, { recursive: true, force: true });
+    } else {
+      // 降级方案
+      const copyRecursiveSync = (src: string, dest: string) => {
+        const exists = fs.existsSync(src);
+        const stats = exists && fs.statSync(src);
+        const isDirectory = exists && stats && stats.isDirectory();
+        if (isDirectory) {
+          if (!fs.existsSync(dest)) fs.mkdirSync(dest);
+          fs.readdirSync(src).forEach((childItemName) => {
+            copyRecursiveSync(path.join(src, childItemName), path.join(dest, childItemName));
+          });
+        } else {
+          fs.copyFileSync(src, dest);
+        }
+      };
+      copyRecursiveSync(sourceDir, destinationDir);
+    }
+
+    logger.info('[export-optimized] Export complete');
+    res.json({ success: true, path: destinationDir });
+  } catch (error: any) {
+    logger.error('[export-optimized] Failed', error);
+    res.status(500).json({ success: false, error: String(error?.message || error) });
+  }
+});
+

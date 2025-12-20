@@ -23,7 +23,9 @@ import {
   Sparkles,
   Image,
   FileCode,
+  Download,
 } from "lucide-react";
+import { ExportDialog } from "./ExportDialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 // Imports
 import {
@@ -61,6 +63,7 @@ export function VerificationWorkbench({
   const [mainMode, setMainMode] = useState<
     "comparison" | "dev-html" | "dev-react"
   >("comparison");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   type ViewMode = "figma" | "baseline" | "generated" | "optimized";
 
@@ -364,6 +367,27 @@ export function VerificationWorkbench({
   const openReactBrowser = () =>
     handleOpen("http://localhost:5188/", "url");
 
+  const handleExportOptimized = async (targetPath: string, folderName: string) => {
+    try {
+      const response = await fetch("/api/export/optimized", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetPath, folderName }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "导出失败");
+      }
+
+      const result = await response.json();
+      alert(`导出成功！路径: ${result.path}`);
+    } catch (e: any) {
+      alert(`导出错误: ${e.message}`);
+      throw e;
+    }
+  };
+
   // --- Render Helpers ---
   const renderView = (mode: ViewMode) => {
     console.log("[VerificationWorkbench] renderView:", { mode, figmaRenderUrl });
@@ -452,6 +476,24 @@ export function VerificationWorkbench({
           </SelectItem>
         </SelectContent>
       </Select>
+      {value === "optimized" && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-primary hover:text-primary hover:bg-primary/10 ml-0.5"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExportDialogOpen(true);
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>导出此优化版本</TooltipContent>
+        </Tooltip>
+      )}
     </div>
   );
 
@@ -1147,6 +1189,11 @@ export function VerificationWorkbench({
         {mainMode === "dev-html" && getDevView("html")}
         {mainMode === "dev-react" && getDevView("react")}
       </div>
+      <ExportDialog 
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        onExport={handleExportOptimized}
+      />
     </div>
   );
 }
